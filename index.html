@@ -2,10 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MeetTime — Smart Multi-Platform Meeting Scheduler for Windows</title>
-  <meta name="description" content="MeetTime is a smart Windows desktop scheduler for Google Meet, Zoom, and Teams with recurring schedules, conflict detection, prep workspace, animated countdown popups, and lobby auto-join." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>MeetTime — Smart Meeting Scheduler &amp; Mobile Reminders</title>
+  <meta name="description" content="MeetTime is a smart Windows desktop scheduler for Google Meet, Zoom, and Teams, now with a mobile-friendly PWA reminder scheduler, one-tap Join, and calendar alarm export." />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MeetTime" />
+  <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" href="icon.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
@@ -29,20 +36,23 @@
       </a>
 
       <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#app">Mobile Reminders</a>
         <a href="#features">Features</a>
-        <a href="#preview">Preview</a>
         <a href="#shortcuts">Shortcuts</a>
-        <a href="#install">Download</a>
+        <a href="#install">Windows App</a>
       </nav>
 
-      <a href="#install" class="btn btn-sm btn-primary js-download-btn">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-          <polyline points="7 10 12 15 17 10" />
-          <line x1="12" y1="15" x2="12" y2="3" />
-        </svg>
-        Download .exe
-      </a>
+      <div class="nav-cta-group">
+        <a href="#app" class="btn btn-sm btn-ghost nav-app-btn">Open App</a>
+        <a href="#install" class="btn btn-sm btn-primary js-download-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span class="hide-xs">Download .exe</span>
+        </a>
+      </div>
     </div>
   </header>
 
@@ -53,40 +63,41 @@
         <div class="hero-copy">
           <div class="status-pill">
             <span class="pulse-dot"></span>
-            Windows Desktop App &bull; 100% Local &amp; Private
+            Windows Desktop App + Mobile Reminder PWA
           </div>
 
           <h1>
             Schedule, prepare, and
-            <span class="gradient-text">auto-join every meeting</span>
+            <span class="gradient-text">join every meeting</span>
             on time.
           </h1>
 
           <p class="hero-subtitle">
-            MeetTime is a smart Windows desktop scheduler for Google Meet, Zoom, and Teams.
-            Manage recurring schedules, conflict checks, prep notes and attachments, analytics,
-            animated video reminder popups, system tray execution, and automated browser launch
-            with lobby auto-join.
+            Use MeetTime on <strong>Windows</strong> for full automated lobby auto-join and
+            video backgrounds — or use the <strong>mobile reminder app</strong> right here
+            on your phone for live countdown alerts, one-tap Join, and Calendar alarms.
           </p>
 
           <div class="hero-actions">
-            <a href="#install" class="btn btn-lg btn-primary js-download-btn">
+            <a href="#app" class="btn btn-lg btn-primary">
+              &#128241; Open Mobile Reminders
+            </a>
+            <a href="#install" class="btn btn-lg btn-ghost js-download-btn">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />
                 <line x1="12" y1="15" x2="12" y2="3" />
               </svg>
-              Download for Windows
+              Download Windows .exe
             </a>
-            <a href="#features" class="btn btn-lg btn-ghost">Explore Features</a>
           </div>
 
           <div class="hero-meta">
-            <span>Windows 10 / 11 (64-bit)</span>
+            <span>Android &amp; iOS PWA</span>
             <span class="meta-sep">&bull;</span>
-            <span>Standalone <code>MeetTime.exe</code></span>
+            <span>Windows 10/11 Auto-Join</span>
             <span class="meta-sep">&bull;</span>
-            <span>No account required</span>
+            <span>100% Local &amp; Private</span>
           </div>
         </div>
 
@@ -139,7 +150,6 @@
                   </div>
                 </div>
 
-                <!-- Floating Reminder Popup Preview -->
                 <div class="mock-popup">
                   <div class="popup-pill">GOOGLE MEET REMINDER</div>
                   <div class="popup-title">Client Standup</div>
@@ -148,8 +158,8 @@
                     <div class="popup-progress-bar" id="popup-progress-bar"></div>
                   </div>
                   <div class="popup-checks">
-                    <span>&#10003; Mic &amp; camera off attempt</span>
-                    <span>&#9889; Auto-click &ldquo;Ask to join&rdquo;</span>
+                    <span>&#10003; Live alert &amp; chime</span>
+                    <span>&#9889; One-tap Join on mobile</span>
                   </div>
                   <div class="popup-actions">
                     <span class="p-btn p-join">Join Meeting</span>
@@ -177,13 +187,164 @@
       </div>
     </section>
 
+    <!-- Interactive Mobile Reminder Scheduler (PWA) -->
+    <section id="app" class="section app-section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Works on Mobile &amp; Desktop Browsers</span>
+          <h2>Mobile Reminder Scheduler</h2>
+          <p>
+            Schedule meetings right here with countdown alerts, a sound chime, and one-tap Join.
+            Tap <strong>Add to Calendar</strong> on any meeting to get a reliable phone alarm even when this browser is closed.
+          </p>
+        </div>
+
+        <div class="app-toolbar">
+          <div class="app-toolbar-left">
+            <button type="button" class="btn btn-sm btn-primary" id="btn-add-meeting">
+              + Schedule Meeting
+            </button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-enable-alerts">
+              &#128276; Enable Alerts
+            </button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-test-alert">
+              Test Popup
+            </button>
+            <button type="button" class="btn btn-sm btn-ghost hidden" id="btn-install-pwa">
+              &#128242; Install App
+            </button>
+          </div>
+          <label class="sound-toggle">
+            <input type="checkbox" id="toggle-sound" checked />
+            <span>Alert chime</span>
+          </label>
+        </div>
+
+        <div class="mobile-honest-note">
+          <strong>Mobile tip:</strong> Browser alerts fire while this app is open. For guaranteed alarms with your screen locked or browser closed, tap <strong>.ics Alarm</strong> on a meeting to add it to Google or Apple Calendar. <em>(Auto-clicking &ldquo;Join now&rdquo; inside meeting apps is Windows desktop only.)</em>
+        </div>
+
+        <!-- Live Next Meeting Banner -->
+        <div class="next-meeting-banner" id="next-meeting-banner">
+          <div>
+            <span class="mock-label">NEXT REMINDER</span>
+            <h3 id="next-meeting-title">No upcoming meetings</h3>
+            <p id="next-meeting-meta">Tap &ldquo;+ Schedule Meeting&rdquo; to set your first reminder.</p>
+          </div>
+          <div class="next-meeting-right">
+            <div class="mock-timer-box">
+              <span class="mock-label">STARTS IN</span>
+              <span class="mock-timer" id="next-meeting-timer">--:--:--</span>
+            </div>
+            <a href="#" id="next-meeting-join" class="btn btn-sm btn-primary hidden" target="_blank" rel="noopener noreferrer">
+              Join Now
+            </a>
+          </div>
+        </div>
+
+        <!-- Add / Edit Meeting Form Card -->
+        <form id="meeting-form" class="scheduler-form hidden" novalidate>
+          <div class="form-header">
+            <h3 id="form-title">Schedule New Meeting</h3>
+            <button type="button" class="icon-close" id="btn-close-form" aria-label="Close form">&times;</button>
+          </div>
+
+          <input type="hidden" id="meeting-id" />
+
+          <div class="form-grid">
+            <label class="field">
+              <span>Meeting Title *</span>
+              <input type="text" id="meeting-name" placeholder="e.g. Client Strategy Call" required maxlength="100" />
+            </label>
+
+            <label class="field">
+              <span>Meeting Link (Google Meet, Zoom, Teams) *</span>
+              <input type="url" id="meeting-url" placeholder="https://meet.google.com/xxx-xxxx-xxx" required />
+              <small id="detected-platform" class="field-hint">Platform auto-detected from URL</small>
+            </label>
+
+            <label class="field">
+              <span>Date *</span>
+              <input type="date" id="meeting-date" required />
+            </label>
+
+            <label class="field">
+              <span>Start Time *</span>
+              <input type="time" id="meeting-time" required />
+            </label>
+
+            <label class="field">
+              <span>Reminder Before Start</span>
+              <select id="meeting-lead">
+                <option value="0">At start time</option>
+                <option value="1">1 minute before</option>
+                <option value="5" selected>5 minutes before</option>
+                <option value="10">10 minutes before</option>
+                <option value="15">15 minutes before</option>
+                <option value="30">30 minutes before</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span>Recurrence</span>
+              <select id="meeting-recurrence">
+                <option value="none">One-time</option>
+                <option value="daily">Daily</option>
+                <option value="weekdays">Weekdays (Mon–Fri)</option>
+                <option value="weekly">Weekly</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span>Duration (Optional)</span>
+              <select id="meeting-duration">
+                <option value="">No fixed end time</option>
+                <option value="15">15 minutes</option>
+                <option value="30" selected>30 minutes</option>
+                <option value="45">45 minutes</option>
+                <option value="60">60 minutes</option>
+                <option value="90">90 minutes</option>
+                <option value="120">2 hours</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span>Popup Countdown (seconds)</span>
+              <input type="number" id="meeting-countdown" min="5" max="120" value="15" />
+            </label>
+          </div>
+
+          <label class="field field-full">
+            <span>Prep Notes / Agenda (Optional)</span>
+            <textarea id="meeting-notes" rows="2" placeholder="Talking points, checklist items, or links to review before joining..."></textarea>
+          </label>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-sm btn-primary" id="btn-save-meeting">Save Reminder</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-cancel-form">Cancel</button>
+          </div>
+        </form>
+
+        <!-- Filter Tabs -->
+        <div class="filter-tabs" role="tablist" aria-label="Filter meetings">
+          <button type="button" class="filter-tab active" data-filter="upcoming">Upcoming</button>
+          <button type="button" class="filter-tab" data-filter="today">Today</button>
+          <button type="button" class="filter-tab" data-filter="all">All</button>
+          <button type="button" class="filter-tab" data-filter="completed">Completed</button>
+        </div>
+
+        <!-- Meetings List -->
+        <div id="meetings-list" class="meetings-list"></div>
+      </div>
+    </section>
+
     <!-- Features Grid -->
-    <section id="features" class="section">
+    <section id="features" class="section section-alt">
       <div class="container">
         <div class="section-head">
           <span class="eyebrow">Built for Focus &amp; Reliability</span>
-          <h2>Everything you need before and when a meeting starts</h2>
-          <p>Lightweight, offline-first, and deeply integrated with Windows so meetings run like clockwork.</p>
+          <h2>Full Power on Windows Desktop</h2>
+          <p>Pair the mobile reminder scheduler with the standalone Windows app for automated browser launching and lobby auto-join.</p>
         </div>
 
         <div class="features-grid">
@@ -239,12 +400,12 @@
     </section>
 
     <!-- Keyboard Shortcuts -->
-    <section id="shortcuts" class="section section-alt">
+    <section id="shortcuts" class="section">
       <div class="container">
         <div class="section-head">
           <span class="eyebrow">Power-User Workflow</span>
-          <h2>Global Keyboard Shortcuts</h2>
-          <p>Navigate MeetTime instantly without touching your mouse.</p>
+          <h2>Windows Desktop Shortcuts</h2>
+          <p>Navigate MeetTime Desktop instantly without touching your mouse.</p>
         </div>
 
         <div class="shortcuts-grid">
@@ -261,13 +422,13 @@
     </section>
 
     <!-- Download & Install -->
-    <section id="install" class="section">
+    <section id="install" class="section section-alt">
       <div class="container">
         <div class="install-card">
           <div class="install-header">
             <span class="eyebrow">Standalone Windows Build</span>
-            <h2>Get MeetTime for Windows</h2>
-            <p>MeetTime is a native Windows desktop application packaged with PyInstaller. Download the release archive below to run it directly on your PC.</p>
+            <h2>Get MeetTime Desktop for Windows</h2>
+            <p>Download the standalone Windows package for background tray scheduling, video popups, and automatic lobby auto-join.</p>
           </div>
 
           <div class="steps-grid">
@@ -298,7 +459,7 @@
               Download MeetTime-Windows.zip
             </a>
             <p class="install-note" id="release-note">
-              Windows 10 / 11 (64-bit) &bull; Note: Vercel hosts this showcase page; the desktop app runs locally on Windows.
+              Windows 10 / 11 (64-bit) &bull; On mobile? Scroll up to <a href="#app" class="inline-link">Mobile Reminders</a> or add this page to your Home Screen.
             </p>
           </div>
         </div>
@@ -313,15 +474,47 @@
         <span>MeetTime &mdash; Smart Multi-Platform Meeting Scheduler</span>
       </div>
       <div class="tech-pills">
+        <span>PWA</span>
         <span>Python</span>
         <span>CustomTkinter</span>
         <span>APScheduler</span>
         <span>SQLite</span>
-        <span>PyAV</span>
         <span>PyInstaller</span>
       </div>
     </div>
   </footer>
+
+  <!-- Active Reminder Popup Modal -->
+  <div id="reminder-modal" class="reminder-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-meeting-name">
+    <div class="reminder-dialog">
+      <div class="popup-pill" id="modal-platform-pill">GOOGLE MEET REMINDER</div>
+      <h2 id="modal-meeting-name">Meeting Title</h2>
+      <p class="modal-time" id="modal-meeting-time">Scheduled for Today</p>
+
+      <div class="modal-countdown-box">
+        <div class="popup-countdown" id="modal-countdown-text">Ready in 15 seconds</div>
+        <div class="popup-progress">
+          <div class="popup-progress-bar" id="modal-progress-bar"></div>
+        </div>
+      </div>
+
+      <p class="modal-notes hidden" id="modal-meeting-notes"></p>
+      <p class="modal-url" id="modal-meeting-url"></p>
+
+      <div class="modal-actions">
+        <a href="#" id="modal-join-btn" class="btn btn-lg btn-primary" target="_blank" rel="noopener noreferrer">
+          &#128640; Join Meeting
+        </a>
+        <button type="button" id="modal-snooze-btn" class="btn btn-lg btn-amber">
+          Snooze 5m
+        </button>
+        <button type="button" id="modal-dismiss-btn" class="btn btn-lg btn-danger">
+          Dismiss
+        </button>
+      </div>
+      <p class="modal-hint">Tap <strong>Join Meeting</strong> to open directly in your browser or meeting app.</p>
+    </div>
+  </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

@@ -1,7 +1,10 @@
-// Set this URL after uploading MeetTime-Windows.zip to your GitHub Release.
-// Example: "https://github.com/your-username/meet-time/releases/latest/download/MeetTime-Windows.zip"
+// GitHub Release link for the Windows desktop package
 const RELEASE_DOWNLOAD_URL = "https://github.com/madhujuttu/meettime/releases/tag/v2.0.0";
 
+const STORAGE_KEY = "meettime_mobile_meetings_v1";
+const SOUND_KEY = "meettime_mobile_sound_v1";
+
+// --- Toast helper ---
 const toastEl = document.getElementById("toast");
 let toastTimer = null;
 
@@ -13,46 +16,825 @@ function showToast(message) {
   toastTimer = setTimeout(() => toastEl.classList.remove("show"), 4200);
 }
 
-// Configure download buttons
+// --- Windows release download links ---
 document.querySelectorAll(".js-download-btn").forEach((btn) => {
   if (RELEASE_DOWNLOAD_URL) {
     btn.setAttribute("href", RELEASE_DOWNLOAD_URL);
     btn.setAttribute("target", "_blank");
     btn.setAttribute("rel", "noopener noreferrer");
-  } else {
-    btn.addEventListener("click", (e) => {
-      if (btn.id === "primary-download-link") {
-        e.preventDefault();
-        showToast("Set RELEASE_DOWNLOAD_URL in website/script.js to your GitHub Release link for MeetTime-Windows.zip.");
-      }
-    });
   }
 });
 
-// Subtle live countdown simulation in hero preview
-const heroTimerEl = document.getElementById("hero-countdown");
-const popupCountdownEl = document.getElementById("popup-countdown");
-const popupBarEl = document.getElementById("popup-progress-bar");
-
-let heroSeconds = 14 * 60 + 28;
-let popupSeconds = 15;
+// --- Hero preview subtle live animation ---
+const previewHeroTimerEl = document.getElementById("hero-countdown");
+const previewPopupCountdownEl = document.getElementById("popup-countdown");
+const previewPopupBarEl = document.getElementById("popup-progress-bar");
+let previewHeroSeconds = 14 * 60 + 28;
+let previewPopupSeconds = 15;
 
 function pad(n) {
   return String(n).padStart(2, "0");
 }
 
 setInterval(() => {
-  if (heroTimerEl) {
-    heroSeconds = heroSeconds > 0 ? heroSeconds - 1 : 14 * 60 + 28;
-    const h = Math.floor(heroSeconds / 3600);
-    const m = Math.floor((heroSeconds % 3600) / 60);
-    const s = heroSeconds % 60;
-    heroTimerEl.textContent = `${pad(h)}:${pad(m)}:${pad(s)}`;
+  if (previewHeroTimerEl) {
+    previewHeroSeconds = previewHeroSeconds > 0 ? previewHeroSeconds - 1 : 14 * 60 + 28;
+    const h = Math.floor(previewHeroSeconds / 3600);
+    const m = Math.floor((previewHeroSeconds % 3600) / 60);
+    const s = previewHeroSeconds % 60;
+    previewHeroTimerEl.textContent = `${pad(h)}:${pad(m)}:${pad(s)}`;
   }
-
-  if (popupCountdownEl && popupBarEl) {
-    popupSeconds = popupSeconds > 1 ? popupSeconds - 1 : 15;
-    popupCountdownEl.textContent = `Opening in ${popupSeconds} second${popupSeconds === 1 ? "" : "s"}`;
-    popupBarEl.style.width = `${Math.round((popupSeconds / 15) * 100)}%`;
+  if (previewPopupCountdownEl && previewPopupBarEl) {
+    previewPopupSeconds = previewPopupSeconds > 1 ? previewPopupSeconds - 1 : 15;
+    previewPopupCountdownEl.textContent = `Opening in ${previewPopupSeconds} second${previewPopupSeconds === 1 ? "" : "s"}`;
+    previewPopupBarEl.style.width = `${Math.round((previewPopupSeconds / 15) * 100)}%`;
   }
 }, 1000);
+
+// --- Register PWA Service Worker ---
+let swRegistration = null;
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker
+      .register("./sw.js")
+      .then((reg) => {
+        swRegistration = reg;
+      })
+      .catch(() => {});
+  });
+}
+
+// --- PWA Install prompt ---
+let deferredInstallPrompt = null;
+const installBtn = document.getElementById("btn-install-pwa");
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  if (installBtn) installBtn.classList.remove("hidden");
+});
+
+if (installBtn) {
+  installBtn.addEventListener("click", async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    installBtn.classList.add("hidden");
+  });
+}
+
+// --- Utilities ---
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function isValidMeetingUrl(raw) {
+  try {
+    const parsed = new URL(raw.trim());
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function detectPlatform(url) {
+  const lower = String(url || "").toLowerCase();
+  if (lower.includes("meet.google.com")) {
+    return { key: "google_meet", name: "Google Meet", badge: "badge-meet" };
+  }
+  if (lower.includes("zoom.us")) {
+    return { key: "zoom", name: "Zoom", badge: "badge-zoom" };
+  }
+  if (lower.includes("teams.microsoft.com") || lower.includes("teams.live.com")) {
+    return { key: "teams", name: "Microsoft Teams", badge: "badge-teams" };
+  }
+  return { key: "web", name: "Web Meeting", badge: "badge-web" };
+}
+
+function toLocalDateStr(d) {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function toLocalTimeStr(d) {
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function getMeetingStartDate(m) {
+  const [y, mo, da] = m.date.split("-").map(Number);
+  const [h, mi] = m.time.split(":").map(Number);
+  return new Date(y, (mo || 1) - 1, da || 1, h || 0, mi || 0, 0, 0);
+}
+
+function formatReadableDateTime(m) {
+  const dt = getMeetingStartDate(m);
+  const today = new Date();
+  const tomorrow = new Date();
+  tomorrow.setDate(today.getDate() + 1);
+
+  let dayLabel = dt.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  if (toLocalDateStr(dt) === toLocalDateStr(today)) dayLabel = "Today";
+  else if (toLocalDateStr(dt) === toLocalDateStr(tomorrow)) dayLabel = "Tomorrow";
+
+  const timeLabel = dt.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return `${dayLabel} at ${timeLabel}`;
+}
+
+function formatDurationLeft(ms) {
+  if (ms <= 0) return "Now";
+  const totalSec = Math.floor(ms / 1000);
+  const d = Math.floor(totalSec / 86400);
+  const h = Math.floor((totalSec % 86400) / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  if (d > 0) return `${d}d ${pad(h)}h ${pad(m)}m`;
+  return `${pad(h)}:${pad(m)}:${pad(s)}`;
+}
+
+function recurrenceLabel(type) {
+  if (type === "daily") return "Daily";
+  if (type === "weekdays") return "Weekdays";
+  if (type === "weekly") return "Weekly";
+  return "";
+}
+
+function computeNextOccurrence(m) {
+  const dt = getMeetingStartDate(m);
+  const next = new Date(dt.getTime());
+  const now = new Date();
+
+  if (m.recurrence === "daily") {
+    do { next.setDate(next.getDate() + 1); } while (next <= now);
+  } else if (m.recurrence === "weekdays") {
+    do {
+      next.setDate(next.getDate() + 1);
+    } while (next.getDay() === 0 || next.getDay() === 6 || next <= now);
+  } else if (m.recurrence === "weekly") {
+    do { next.setDate(next.getDate() + 7); } while (next <= now);
+  } else {
+    return null;
+  }
+  return { date: toLocalDateStr(next), time: toLocalTimeStr(next) };
+}
+
+// --- Web Audio chime ---
+function playAlertChime() {
+  if (!soundEnabled) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    [523.25, 659.25, 783.99].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      const start = ctx.currentTime + i * 0.14;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.16, start + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.42);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.45);
+    });
+    if (navigator.vibrate) navigator.vibrate([160, 80, 160]);
+  } catch {
+    // Audio blocked before user gesture; ignore gracefully
+  }
+}
+
+// --- State ---
+let meetings = loadMeetings();
+let currentFilter = "upcoming";
+let soundEnabled = localStorage.getItem(SOUND_KEY) !== "false";
+let activeModalMeeting = null;
+let modalCountdownTimer = null;
+let modalRemaining = 15;
+let modalTotal = 15;
+
+function loadMeetings() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveMeetings() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(meetings));
+  } catch {
+    showToast("Could not save to browser storage.");
+  }
+}
+
+// --- DOM refs ---
+const formEl = document.getElementById("meeting-form");
+const formTitleEl = document.getElementById("form-title");
+const idInput = document.getElementById("meeting-id");
+const nameInput = document.getElementById("meeting-name");
+const urlInput = document.getElementById("meeting-url");
+const dateInput = document.getElementById("meeting-date");
+const timeInput = document.getElementById("meeting-time");
+const leadInput = document.getElementById("meeting-lead");
+const recurrenceInput = document.getElementById("meeting-recurrence");
+const durationInput = document.getElementById("meeting-duration");
+const countdownInput = document.getElementById("meeting-countdown");
+const notesInput = document.getElementById("meeting-notes");
+const detectedPlatformEl = document.getElementById("detected-platform");
+const listEl = document.getElementById("meetings-list");
+const soundToggle = document.getElementById("toggle-sound");
+const alertsBtn = document.getElementById("btn-enable-alerts");
+const nextTitleEl = document.getElementById("next-meeting-title");
+const nextMetaEl = document.getElementById("next-meeting-meta");
+const nextTimerEl = document.getElementById("next-meeting-timer");
+const nextJoinEl = document.getElementById("next-meeting-join");
+
+// Modal refs
+const modalEl = document.getElementById("reminder-modal");
+const modalPillEl = document.getElementById("modal-platform-pill");
+const modalNameEl = document.getElementById("modal-meeting-name");
+const modalTimeEl = document.getElementById("modal-meeting-time");
+const modalCountdownEl = document.getElementById("modal-countdown-text");
+const modalBarEl = document.getElementById("modal-progress-bar");
+const modalNotesEl = document.getElementById("modal-meeting-notes");
+const modalUrlEl = document.getElementById("modal-meeting-url");
+const modalJoinBtn = document.getElementById("modal-join-btn");
+const modalSnoozeBtn = document.getElementById("modal-snooze-btn");
+const modalDismissBtn = document.getElementById("modal-dismiss-btn");
+
+if (soundToggle) {
+  soundToggle.checked = soundEnabled;
+  soundToggle.addEventListener("change", () => {
+    soundEnabled = soundToggle.checked;
+    localStorage.setItem(SOUND_KEY, String(soundEnabled));
+    if (soundEnabled) playAlertChime();
+  });
+}
+
+// --- Notification permission ---
+function updateAlertsButton() {
+  if (!alertsBtn) return;
+  if (!("Notification" in window)) {
+    alertsBtn.textContent = "Alerts Unavailable";
+    alertsBtn.disabled = true;
+    return;
+  }
+  if (Notification.permission === "granted") {
+    alertsBtn.textContent = "✓ Alerts Enabled";
+    alertsBtn.classList.add("btn-success");
+    alertsBtn.classList.remove("btn-ghost");
+  } else if (Notification.permission === "denied") {
+    alertsBtn.textContent = "Alerts Blocked";
+  } else {
+    alertsBtn.textContent = "🔔 Enable Alerts";
+  }
+}
+
+updateAlertsButton();
+
+if (alertsBtn) {
+  alertsBtn.addEventListener("click", async () => {
+    if (!("Notification" in window)) {
+      showToast("Your browser does not support notifications. Use .ics Alarm on any meeting instead.");
+      return;
+    }
+    try {
+      const perm = await Notification.requestPermission();
+      updateAlertsButton();
+      if (perm === "granted") {
+        showToast("Browser reminder alerts enabled!");
+        sendBrowserNotification({
+          title: "MeetTime Alerts Ready",
+          body: "You'll be notified when your meetings are about to start.",
+          url: ""
+        });
+      } else {
+        showToast("Notifications blocked — use the .ics Alarm button to add reminders to your phone's Calendar.");
+      }
+    } catch {
+      showToast("Enable notifications in browser settings or use .ics Calendar alarms.");
+    }
+  });
+}
+
+function sendBrowserNotification({ title, body, url }) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const options = {
+    body,
+    icon: "./icon-192.png",
+    badge: "./icon-192.png",
+    tag: `meettime-${Date.now()}`,
+    renotify: true,
+    requireInteraction: true,
+    data: { url: url || "" },
+    actions: url ? [{ action: "join", title: "Join Meeting" }] : []
+  };
+  try {
+    if (swRegistration && swRegistration.showNotification) {
+      swRegistration.showNotification(title, options);
+    } else {
+      const n = new Notification(title, { body, icon: "./icon-192.png" });
+      if (url) {
+        n.onclick = () => {
+          window.open(url, "_blank", "noopener,noreferrer");
+          n.close();
+        };
+      }
+    }
+  } catch {
+    // Silent fallback — in-app modal still shows
+  }
+}
+
+// --- Form controls ---
+function setDefaultDateTime() {
+  const soon = new Date(Date.now() + 10 * 60 * 1000);
+  if (dateInput) dateInput.value = toLocalDateStr(soon);
+  if (timeInput) timeInput.value = toLocalTimeStr(soon);
+}
+
+function openForm(meeting = null) {
+  if (!formEl) return;
+  if (meeting) {
+    formTitleEl.textContent = "Edit Meeting Reminder";
+    idInput.value = meeting.id;
+    nameInput.value = meeting.name;
+    urlInput.value = meeting.url;
+    dateInput.value = meeting.date;
+    timeInput.value = meeting.time;
+    leadInput.value = String(meeting.leadMinutes ?? 5);
+    recurrenceInput.value = meeting.recurrence || "none";
+    durationInput.value = meeting.durationMinutes ? String(meeting.durationMinutes) : "";
+    countdownInput.value = String(meeting.countdownSeconds || 15);
+    notesInput.value = meeting.notes || "";
+  } else {
+    formTitleEl.textContent = "Schedule New Meeting";
+    formEl.reset();
+    idInput.value = "";
+    leadInput.value = "5";
+    durationInput.value = "30";
+    countdownInput.value = "15";
+    setDefaultDateTime();
+  }
+  updateDetectedPlatform();
+  formEl.classList.remove("hidden");
+  formEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  nameInput.focus();
+}
+
+function closeForm() {
+  if (formEl) formEl.classList.add("hidden");
+}
+
+function updateDetectedPlatform() {
+  if (!detectedPlatformEl || !urlInput) return;
+  const val = urlInput.value.trim();
+  if (!val) {
+    detectedPlatformEl.textContent = "Platform auto-detected from URL";
+    return;
+  }
+  if (!isValidMeetingUrl(val)) {
+    detectedPlatformEl.textContent = "Enter a valid https:// meeting URL";
+    return;
+  }
+  detectedPlatformEl.textContent = `Detected: ${detectPlatform(val).name}`;
+}
+
+document.getElementById("btn-add-meeting")?.addEventListener("click", () => openForm(null));
+document.getElementById("btn-close-form")?.addEventListener("click", closeForm);
+document.getElementById("btn-cancel-form")?.addEventListener("click", closeForm);
+urlInput?.addEventListener("input", updateDetectedPlatform);
+
+formEl?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = nameInput.value.trim();
+  const url = urlInput.value.trim();
+  const date = dateInput.value;
+  const time = timeInput.value;
+
+  if (!name) {
+    showToast("Please enter a meeting title.");
+    nameInput.focus();
+    return;
+  }
+  if (!isValidMeetingUrl(url)) {
+    showToast("Please enter a valid meeting link starting with https://");
+    urlInput.focus();
+    return;
+  }
+  if (!date || !time) {
+    showToast("Please pick both a date and start time.");
+    return;
+  }
+
+  const existingId = idInput.value;
+  const data = {
+    id: existingId || `mtg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    name,
+    url,
+    platform: detectPlatform(url).key,
+    date,
+    time,
+    leadMinutes: Math.max(0, parseInt(leadInput.value, 10) || 0),
+    recurrence: recurrenceInput.value || "none",
+    durationMinutes: durationInput.value ? parseInt(durationInput.value, 10) : null,
+    countdownSeconds: Math.min(120, Math.max(5, parseInt(countdownInput.value, 10) || 15)),
+    notes: notesInput.value.trim(),
+    status: "upcoming",
+    alertedKey: null,
+    snoozeUntil: null
+  };
+
+  if (existingId) {
+    const idx = meetings.findIndex((m) => m.id === existingId);
+    if (idx >= 0) meetings[idx] = data;
+    showToast("Meeting reminder updated.");
+  } else {
+    meetings.push(data);
+    showToast("Reminder saved! Tap .ics Alarm for a locked-phone calendar alert.");
+  }
+
+  saveMeetings();
+  closeForm();
+  renderMeetings();
+});
+
+// --- Filter tabs ---
+document.querySelectorAll(".filter-tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    currentFilter = tab.dataset.filter || "upcoming";
+    document.querySelectorAll(".filter-tab").forEach((t) => t.classList.toggle("active", t === tab));
+    renderMeetings();
+  });
+});
+
+// --- RFC 5545 .ics calendar export (works offline on iOS & Android) ---
+function escapeIcs(text) {
+  return String(text || "")
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\r?\n/g, "\\n");
+}
+
+function formatIcsLocal(d) {
+  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+}
+
+function downloadIcsAlarm(m) {
+  const start = getMeetingStartDate(m);
+  const end = new Date(start.getTime() + (m.durationMinutes || 30) * 60 * 1000);
+  const nowUtc = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+  const lead = Math.max(0, m.leadMinutes || 0);
+  const descParts = [`Join meeting: ${m.url}`];
+  if (m.notes) descParts.push("", m.notes);
+
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//MeetTime//Mobile Reminder PWA//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:${m.id}@meettime.app`,
+    `DTSTAMP:${nowUtc}`,
+    `DTSTART:${formatIcsLocal(start)}`,
+    `DTEND:${formatIcsLocal(end)}`,
+    `SUMMARY:${escapeIcs(m.name)}`,
+    `DESCRIPTION:${escapeIcs(descParts.join("\n"))}`,
+    `LOCATION:${escapeIcs(m.url)}`,
+    `URL:${m.url}`
+  ];
+
+  if (m.recurrence === "daily") lines.push("RRULE:FREQ=DAILY");
+  else if (m.recurrence === "weekdays") lines.push("RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR");
+  else if (m.recurrence === "weekly") lines.push("RRULE:FREQ=WEEKLY");
+
+  lines.push(
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:${escapeIcs(`Starting soon: ${m.name}`)}`,
+    `TRIGGER:-PT${lead}M`,
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR"
+  );
+
+  const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+  const a = document.createElement("a");
+  const safeFile = m.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "meeting";
+  a.href = URL.createObjectURL(blob);
+  a.download = `${safeFile}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(a.href);
+    a.remove();
+  }, 500);
+
+  showToast(`Calendar alarm exported (${lead === 0 ? "at start time" : `${lead}m before`}). Open the .ics file to save it.`);
+}
+
+// --- Reminder Popup Modal ---
+function showReminderModal(meeting, isTest = false) {
+  activeModalMeeting = isTest ? { ...meeting, isTest: true } : meeting;
+  const plat = detectPlatform(meeting.url);
+  modalPillEl.textContent = `${plat.name.toUpperCase()} REMINDER`;
+  modalNameEl.textContent = meeting.name;
+  modalTimeEl.textContent = isTest ? "Preview reminder popup • Ready to join" : formatReadableDateTime(meeting);
+  modalUrlEl.textContent = meeting.url;
+  modalJoinBtn.setAttribute("href", meeting.url);
+
+  if (meeting.notes) {
+    modalNotesEl.textContent = meeting.notes;
+    modalNotesEl.classList.remove("hidden");
+  } else {
+    modalNotesEl.classList.add("hidden");
+  }
+
+  modalTotal = Math.max(5, meeting.countdownSeconds || 15);
+  modalRemaining = modalTotal;
+  updateModalCountdown();
+
+  clearInterval(modalCountdownTimer);
+  modalCountdownTimer = setInterval(() => {
+    if (modalRemaining > 0) {
+      modalRemaining -= 1;
+      updateModalCountdown();
+    } else {
+      clearInterval(modalCountdownTimer);
+      modalCountdownEl.textContent = "Time to join! Tap Join Meeting below.";
+    }
+  }, 1000);
+
+  modalEl.classList.remove("hidden");
+  playAlertChime();
+}
+
+function updateModalCountdown() {
+  modalCountdownEl.textContent = modalRemaining > 0
+    ? `Join ready in ${modalRemaining} second${modalRemaining === 1 ? "" : "s"}`
+    : "Time to join! Tap Join Meeting below.";
+  modalBarEl.style.width = `${Math.round((modalRemaining / Math.max(1, modalTotal)) * 100)}%`;
+}
+
+function closeReminderModal() {
+  clearInterval(modalCountdownTimer);
+  modalEl.classList.add("hidden");
+  activeModalMeeting = null;
+}
+
+modalDismissBtn?.addEventListener("click", () => {
+  if (activeModalMeeting && !activeModalMeeting.isTest) {
+    const target = meetings.find((m) => m.id === activeModalMeeting.id);
+    if (target) {
+      const triggerKey = `${target.date}T${target.time}`;
+      target.alertedKey = triggerKey;
+      target.snoozeUntil = null;
+      saveMeetings();
+    }
+  }
+  closeReminderModal();
+  renderMeetings();
+});
+
+modalSnoozeBtn?.addEventListener("click", () => {
+  if (activeModalMeeting && !activeModalMeeting.isTest) {
+    const target = meetings.find((m) => m.id === activeModalMeeting.id);
+    if (target) {
+      target.snoozeUntil = Date.now() + 5 * 60 * 1000;
+      saveMeetings();
+      showToast(`Snoozed "${target.name}" for 5 minutes.`);
+    }
+  } else {
+    showToast("Preview snoozed for 5 minutes.");
+  }
+  closeReminderModal();
+  renderMeetings();
+});
+
+modalJoinBtn?.addEventListener("click", () => {
+  if (activeModalMeeting && !activeModalMeeting.isTest) {
+    const target = meetings.find((m) => m.id === activeModalMeeting.id);
+    if (target) {
+      target.alertedKey = `${target.date}T${target.time}`;
+      target.snoozeUntil = null;
+      saveMeetings();
+    }
+  }
+  closeReminderModal();
+  renderMeetings();
+});
+
+document.getElementById("btn-test-alert")?.addEventListener("click", () => {
+  const sample = {
+    id: "preview",
+    name: "Client Strategy Meeting",
+    url: "https://meet.google.com/new",
+    date: toLocalDateStr(new Date()),
+    time: toLocalTimeStr(new Date()),
+    countdownSeconds: 15,
+    notes: "Sample agenda: Review roadmap & share demo link."
+  };
+  showReminderModal(sample, true);
+  sendBrowserNotification({
+    title: "MeetTime Test Reminder",
+    body: "Client Strategy Meeting • Tap to join",
+    url: sample.url
+  });
+});
+
+// --- Render meetings list & next banner ---
+function getFilteredMeetings() {
+  const todayStr = toLocalDateStr(new Date());
+  const sorted = [...meetings].sort((a, b) => getMeetingStartDate(a) - getMeetingStartDate(b));
+
+  if (currentFilter === "upcoming") return sorted.filter((m) => m.status !== "completed");
+  if (currentFilter === "today") return sorted.filter((m) => m.date === todayStr && m.status !== "completed");
+  if (currentFilter === "completed") return sorted.filter((m) => m.status === "completed");
+  return sorted;
+}
+
+function renderMeetings() {
+  if (!listEl) return;
+  const filtered = getFilteredMeetings();
+
+  if (filtered.length === 0) {
+    const msg = currentFilter === "completed"
+      ? "Completed meetings will appear here."
+      : "Tap <strong>+ Schedule Meeting</strong> to add your first reminder with one-tap Join and .ics Calendar alarm.";
+    listEl.innerHTML = `<div class="empty-state"><h3>No meetings here</h3><p>${msg}</p></div>`;
+    updateLiveCountdowns();
+    return;
+  }
+
+  listEl.innerHTML = filtered.map((m) => {
+    const plat = detectPlatform(m.url);
+    const recur = recurrenceLabel(m.recurrence);
+    const dur = m.durationMinutes ? ` • ${m.durationMinutes}m` : "";
+    const leadText = m.leadMinutes > 0 ? ` • Alert ${m.leadMinutes}m before` : " • Alert at start";
+    const isDone = m.status === "completed";
+
+    return `
+      <article class="meeting-card ${isDone ? "completed" : ""}" data-id="${escapeHtml(m.id)}">
+        <div class="mc-top">
+          <div>
+            <div class="mc-title-row">
+              <h3 class="mc-title">${escapeHtml(m.name)}</h3>
+              <span class="badge ${plat.badge}">${escapeHtml(plat.name)}</span>
+              ${recur ? `<span class="badge badge-recur">${escapeHtml(recur)}</span>` : ""}
+              ${isDone ? `<span class="badge badge-done">Completed</span>` : ""}
+            </div>
+            <div class="mc-meta">${escapeHtml(formatReadableDateTime(m))}${escapeHtml(dur)}${escapeHtml(leadText)}</div>
+          </div>
+          <span class="mc-countdown" data-countdown-id="${escapeHtml(m.id)}">${isDone ? "Done" : "--:--:--"}</span>
+        </div>
+
+        ${m.notes ? `<p class="mc-notes">${escapeHtml(m.notes)}</p>` : ""}
+
+        <div class="mc-actions">
+          <a href="${escapeHtml(m.url)}" class="btn btn-xs btn-primary" target="_blank" rel="noopener noreferrer">Join</a>
+          <button type="button" class="btn btn-xs btn-ghost" data-action="ics" data-id="${escapeHtml(m.id)}">&#128197; .ics Alarm</button>
+          <button type="button" class="btn btn-xs btn-ghost" data-action="edit" data-id="${escapeHtml(m.id)}">Edit</button>
+          <button type="button" class="btn btn-xs btn-ghost" data-action="toggle-done" data-id="${escapeHtml(m.id)}">${isDone ? "Restore" : "Done"}</button>
+          <button type="button" class="btn btn-xs btn-danger-outline" data-action="delete" data-id="${escapeHtml(m.id)}">Delete</button>
+        </div>
+      </article>
+    `;
+  }).join("");
+
+  updateLiveCountdowns();
+}
+
+listEl?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-action]");
+  if (!btn) return;
+  const id = btn.dataset.id;
+  const action = btn.dataset.action;
+  const m = meetings.find((x) => x.id === id);
+  if (!m) return;
+
+  if (action === "ics") {
+    downloadIcsAlarm(m);
+  } else if (action === "edit") {
+    openForm(m);
+  } else if (action === "toggle-done") {
+    if (m.status === "completed") {
+      m.status = "upcoming";
+      m.alertedKey = null;
+    } else if (m.recurrence && m.recurrence !== "none") {
+      const next = computeNextOccurrence(m);
+      if (next) {
+        m.date = next.date;
+        m.time = next.time;
+        m.alertedKey = null;
+        m.snoozeUntil = null;
+        showToast(`Advanced recurring meeting to ${formatReadableDateTime(m)}.`);
+      }
+    } else {
+      m.status = "completed";
+    }
+    saveMeetings();
+    renderMeetings();
+  } else if (action === "delete") {
+    meetings = meetings.filter((x) => x.id !== id);
+    saveMeetings();
+    showToast("Meeting deleted.");
+    renderMeetings();
+  }
+});
+
+// --- Live countdown tick + reminder trigger engine ---
+function updateLiveCountdowns() {
+  const now = Date.now();
+  const upcoming = meetings
+    .filter((m) => m.status !== "completed")
+    .sort((a, b) => getMeetingStartDate(a) - getMeetingStartDate(b));
+
+  // Update Next Meeting Banner
+  const next = upcoming[0];
+  if (next && nextTitleEl && nextMetaEl && nextTimerEl && nextJoinEl) {
+    const startMs = getMeetingStartDate(next).getTime();
+    const diff = startMs - now;
+    const plat = detectPlatform(next.url);
+    nextTitleEl.textContent = next.name;
+    nextMetaEl.textContent = `${plat.name} • ${formatReadableDateTime(next)}`;
+    nextTimerEl.textContent = diff <= 0 ? "NOW" : formatDurationLeft(diff);
+    nextJoinEl.setAttribute("href", next.url);
+    nextJoinEl.classList.remove("hidden");
+  } else if (nextTitleEl && nextMetaEl && nextTimerEl && nextJoinEl) {
+    nextTitleEl.textContent = "No upcoming meetings";
+    nextMetaEl.textContent = "Tap \"+ Schedule Meeting\" to set your first reminder.";
+    nextTimerEl.textContent = "--:--:--";
+    nextJoinEl.classList.add("hidden");
+  }
+
+  // Update individual card countdowns & check reminder triggers
+  for (const m of meetings) {
+    if (m.status === "completed") continue;
+    const startMs = getMeetingStartDate(m).getTime();
+    const diff = startMs - now;
+    const badgeEl = listEl?.querySelector(`[data-countdown-id="${m.id}"]`);
+    const cardEl = listEl?.querySelector(`.meeting-card[data-id="${m.id}"]`);
+
+    if (badgeEl) {
+      if (m.snoozeUntil && m.snoozeUntil > now) {
+        badgeEl.textContent = `Snoozed ${formatDurationLeft(m.snoozeUntil - now)}`;
+      } else if (diff <= 0 && diff > -60 * 60 * 1000) {
+        badgeEl.textContent = "Live / Join";
+        badgeEl.classList.add("live");
+      } else if (diff < -60 * 60 * 1000) {
+        badgeEl.textContent = "Past";
+      } else {
+        badgeEl.textContent = formatDurationLeft(diff);
+        badgeEl.classList.remove("live");
+      }
+    }
+
+    const triggerMs = startMs - (m.leadMinutes || 0) * 60 * 1000;
+    const isDueSoon = now >= triggerMs && diff > -15 * 60 * 1000;
+    if (cardEl) cardEl.classList.toggle("due-soon", isDueSoon);
+
+    if (activeModalMeeting) continue;
+
+    // Snooze fired
+    if (m.snoozeUntil && now >= m.snoozeUntil) {
+      m.snoozeUntil = null;
+      saveMeetings();
+      showReminderModal(m);
+      sendBrowserNotification({
+        title: `Reminder: ${m.name}`,
+        body: `${detectPlatform(m.url).name} • Snooze ended — tap to join`,
+        url: m.url
+      });
+      continue;
+    }
+
+    // Scheduled alert fired (within 10-minute grace window)
+    const triggerKey = `${m.date}T${m.time}`;
+    if (!m.snoozeUntil && m.alertedKey !== triggerKey && now >= triggerMs && now <= startMs + 10 * 60 * 1000) {
+      m.alertedKey = triggerKey;
+      saveMeetings();
+      showReminderModal(m);
+      sendBrowserNotification({
+        title: `Starting soon: ${m.name}`,
+        body: `${detectPlatform(m.url).name} • ${formatReadableDateTime(m)}`,
+        url: m.url
+      });
+    }
+  }
+}
+
+// Init
+renderMeetings();
+setInterval(updateLiveCountdowns, 1000);
