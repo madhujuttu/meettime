@@ -210,6 +210,9 @@
             <button type="button" class="btn btn-sm btn-ghost" id="btn-test-alert">
               Test Popup
             </button>
+            <button type="button" class="btn btn-sm btn-ghost hidden" id="btn-test-push">
+              Test Push
+            </button>
             <button type="button" class="btn btn-sm btn-ghost" id="btn-install-pwa">
               &#128242; Install App
             </button>
@@ -220,8 +223,8 @@
           </label>
         </div>
 
-        <div class="mobile-honest-note">
-          <strong>Mobile tip:</strong> Browser alerts fire while this app is open. For guaranteed alarms with your screen locked or browser closed, tap <strong>.ics Alarm</strong> on a meeting to add it to Google or Apple Calendar. <em>(Auto-clicking &ldquo;Join now&rdquo; inside meeting apps is Windows desktop only.)</em>
+        <div class="mobile-honest-note" id="push-status-banner">
+          <strong>Background Push:</strong> Checking server push status&hellip; You can also tap <strong>.ics Alarm</strong> on any meeting for native phone Calendar alarms. <em>(Auto-clicking &ldquo;Join now&rdquo; inside meeting apps is Windows desktop only.)</em>
         </div>
 
         <!-- Live Next Meeting Banner -->

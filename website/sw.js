@@ -1,4 +1,4 @@
-const CACHE_NAME = "meettime-pwa-v3";
+const CACHE_NAME = "meettime-pwa-v4";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
@@ -26,11 +26,12 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
-// Network-first so new deployments appear immediately; fall back to cache offline
+// Network-first for static files; bypass cache completely for /api/*
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/")) return;
 
   event.respondWith(
     fetch(event.request)
@@ -43,6 +44,43 @@ self.addEventListener("fetch", (event) => {
       })
       .catch(() => caches.match(event.request).then((c) => c || caches.match("./index.html")))
   );
+});
+
+// Handle real Web Push messages (fires even when app is closed / removed from Recents)
+self.addEventListener("push", (event) => {
+  let payload = {
+    title: "MeetTime Reminder",
+    body: "Your meeting is starting soon — tap to join.",
+    url: "",
+    tag: "meettime-push"
+  };
+
+  if (event.data) {
+    try {
+      payload = { ...payload, ...event.data.json() };
+    } catch {
+      payload.body = event.data.text() || payload.body;
+    }
+  }
+
+  const options = {
+    body: payload.body,
+    icon: "./icon-192.png",
+    badge: "./icon-192.png",
+    tag: payload.tag || "meettime-push",
+    renotify: true,
+    requireInteraction: true,
+    vibrate: [200, 100, 200],
+    data: { url: payload.url || "" },
+    actions: payload.url
+      ? [
+          { action: "join", title: "Join Meeting" },
+          { action: "open", title: "Open App" }
+        ]
+      : [{ action: "open", title: "Open App" }]
+  };
+
+  event.waitUntil(self.registration.showNotification(payload.title, options));
 });
 
 self.addEventListener("notificationclick", (event) => {
@@ -62,7 +100,9 @@ self.addEventListener("notificationclick", (event) => {
           return client.focus();
         }
       }
-      if (meetUrl) return clients.openWindow(meetUrl);
+      if (action !== "open" && meetUrl) {
+        return clients.openWindow(meetUrl);
+      }
       return clients.openWindow("./#app");
     })
   );

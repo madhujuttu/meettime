@@ -3,6 +3,7 @@ const RELEASE_DOWNLOAD_URL = "https://github.com/madhujuttu/meettime/releases/ta
 
 const STORAGE_KEY = "meettime_mobile_meetings_v1";
 const SOUND_KEY = "meettime_mobile_sound_v1";
+const PUSH_SUB_KEY = "meettime_push_sub_id_v1";
 
 // --- Toast helper ---
 const toastEl = document.getElementById("toast");
@@ -277,6 +278,8 @@ const detectedPlatformEl = document.getElementById("detected-platform");
 const listEl = document.getElementById("meetings-list");
 const soundToggle = document.getElementById("toggle-sound");
 const alertsBtn = document.getElementById("btn-enable-alerts");
+const testPushBtn = document.getElementById("btn-test-push");
+const pushStatusBanner = document.getElementById("push-status-banner");
 const nextTitleEl = document.getElementById("next-meeting-title");
 const nextMetaEl = document.getElementById("next-meeting-meta");
 const nextTimerEl = document.getElementById("next-meeting-timer");
@@ -304,7 +307,155 @@ if (soundToggle) {
   });
 }
 
-// --- Notification permission ---
+// --- Notification permission & Background Web Push ---
+let pushServerConfig = { configured: false, vapidPublicKey: null, missing: [] };
+let pushSubId = localStorage.getItem(PUSH_SUB_KEY) || "";
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+function updatePushBanner() {
+  if (!pushStatusBanner) return;
+  if (pushServerConfig.configured && pushSubId && Notification.permission === "granted") {
+    pushStatusBanner.innerHTML =
+      "<strong>Background Push Active:</strong> Notifications will arrive even if you close or remove MeetTime from Recents. Tap <strong>Test Push</strong> to verify.";
+    testPushBtn?.classList.remove("hidden");
+  } else if (pushServerConfig.configured) {
+    pushStatusBanner.innerHTML =
+      "<strong>Background Push Ready:</strong> Tap <strong>Enable Alerts</strong> to receive notifications even when MeetTime is closed from Recents. <em>(iPhone requires Add to Home Screen.)</em>";
+    testPushBtn?.classList.add("hidden");
+  } else {
+    pushStatusBanner.innerHTML =
+      "<strong>Background Push setup pending:</strong> Add Redis + VAPID env vars in Vercel to wake your phone when closed from Recents. Until then, in-app alerts &amp; <strong>.ics Alarm</strong> work right now.";
+    testPushBtn?.classList.add("hidden");
+  }
+}
+
+async function initPushConfig() {
+  try {
+    const resp = await fetch("./api/config", { cache: "no-store" });
+    if (!resp.ok) throw new Error("config fetch failed");
+    const data = await resp.json();
+    pushServerConfig = data;
+    updatePushBanner();
+
+    if (data.configured && "Notification" in window && Notification.permission === "granted" && "PushManager" in window) {
+      if (!pushSubId) {
+        await subscribeToServerPush(false);
+      } else {
+        await syncAllUpcomingToServer();
+      }
+    }
+  } catch {
+    updatePushBanner();
+  }
+}
+
+async function getReadyServiceWorker() {
+  if (swRegistration) return swRegistration;
+  if (!("serviceWorker" in navigator)) return null;
+  try {
+    swRegistration = await navigator.serviceWorker.ready;
+    return swRegistration;
+  } catch {
+    return null;
+  }
+}
+
+async function subscribeToServerPush(notifyUser = true) {
+  if (!pushServerConfig.configured || !pushServerConfig.vapidPublicKey) return false;
+  if (!("PushManager" in window)) {
+    if (notifyUser) showToast("This browser does not support Web Push. Use .ics Alarm instead.");
+    return false;
+  }
+  const reg = await getReadyServiceWorker();
+  if (!reg) return false;
+
+  try {
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(pushServerConfig.vapidPublicKey)
+      });
+    }
+
+    const resp = await fetch("./api/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subscription: sub.toJSON() })
+    });
+    if (!resp.ok) return false;
+    const data = await resp.json();
+    if (data && data.subId) {
+      pushSubId = data.subId;
+      localStorage.setItem(PUSH_SUB_KEY, pushSubId);
+      updatePushBanner();
+      await syncAllUpcomingToServer();
+      if (notifyUser) showToast("Background Push enabled! Alerts will fire even when removed from Recents.");
+      return true;
+    }
+  } catch (err) {
+    console.warn("Push subscribe error:", err);
+    if (notifyUser) showToast("Could not enable Background Push. Check browser permissions or add to Home Screen on iOS.");
+  }
+  return false;
+}
+
+async function syncReminderToServer(m, remove = false) {
+  if (!pushServerConfig.configured || !pushSubId || !m || !m.id) return;
+  try {
+    const startMs = getMeetingStartDate(m).getTime();
+    const triggerAtMs = m.snoozeUntil && m.snoozeUntil > Date.now()
+      ? m.snoozeUntil
+      : startMs - (m.leadMinutes || 0) * 60 * 1000;
+
+    const resp = await fetch("./api/reminders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        subId: pushSubId,
+        meetingId: m.id,
+        name: m.name,
+        url: m.url,
+        platformName: detectPlatform(m.url).name,
+        triggerAtMs,
+        leadMinutes: m.leadMinutes || 0,
+        recurrence: m.recurrence || "none",
+        tzOffsetMinutes: new Date().getTimezoneOffset(),
+        status: m.status || "upcoming",
+        remove: remove === true
+      })
+    });
+
+    if (resp.status === 404) {
+      // Subscription was cleaned up on server; reset locally so user can re-enable
+      pushSubId = "";
+      localStorage.removeItem(PUSH_SUB_KEY);
+      updatePushBanner();
+    }
+  } catch {
+    // Offline or network hiccup — local alerts still work
+  }
+}
+
+async function syncAllUpcomingToServer() {
+  if (!pushServerConfig.configured || !pushSubId) return;
+  for (const m of meetings) {
+    if (m.status !== "completed") {
+      await syncReminderToServer(m, false);
+    }
+  }
+}
+
 function updateAlertsButton() {
   if (!alertsBtn) return;
   if (!("Notification" in window)) {
@@ -313,7 +464,7 @@ function updateAlertsButton() {
     return;
   }
   if (Notification.permission === "granted") {
-    alertsBtn.textContent = "✓ Alerts Enabled";
+    alertsBtn.textContent = pushSubId ? "✓ Push Enabled" : "✓ Alerts Enabled";
     alertsBtn.classList.add("btn-success");
     alertsBtn.classList.remove("btn-ghost");
   } else if (Notification.permission === "denied") {
@@ -324,6 +475,7 @@ function updateAlertsButton() {
 }
 
 updateAlertsButton();
+initPushConfig();
 
 if (alertsBtn) {
   alertsBtn.addEventListener("click", async () => {
@@ -335,7 +487,12 @@ if (alertsBtn) {
       const perm = await Notification.requestPermission();
       updateAlertsButton();
       if (perm === "granted") {
-        showToast("Browser reminder alerts enabled!");
+        if (pushServerConfig.configured) {
+          const ok = await subscribeToServerPush(true);
+          updateAlertsButton();
+          if (ok) return;
+        }
+        showToast("Browser alerts enabled! Add server env vars for closed-app push notifications.");
         sendBrowserNotification({
           title: "MeetTime Alerts Ready",
           body: "You'll be notified when your meetings are about to start.",
@@ -346,6 +503,33 @@ if (alertsBtn) {
       }
     } catch {
       showToast("Enable notifications in browser settings or use .ics Calendar alarms.");
+    }
+  });
+}
+
+if (testPushBtn) {
+  testPushBtn.addEventListener("click", async () => {
+    if (!pushSubId) {
+      showToast("Tap Enable Alerts first to register this device.");
+      return;
+    }
+    testPushBtn.disabled = true;
+    try {
+      const resp = await fetch("./api/test-push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subId: pushSubId })
+      });
+      if (resp.ok) {
+        showToast("Test push sent! Lock your phone or check the notification shade.");
+      } else {
+        const err = await resp.json().catch(() => ({}));
+        showToast(err.error || "Could not send test push.");
+      }
+    } catch {
+      showToast("Network error sending test push.");
+    } finally {
+      testPushBtn.disabled = false;
     }
   });
 }
@@ -481,13 +665,14 @@ formEl?.addEventListener("submit", (e) => {
   if (existingId) {
     const idx = meetings.findIndex((m) => m.id === existingId);
     if (idx >= 0) meetings[idx] = data;
-    showToast("Meeting reminder updated.");
+    showToast(pushSubId ? "Reminder updated & synced for background push." : "Meeting reminder updated.");
   } else {
     meetings.push(data);
-    showToast("Reminder saved! Tap .ics Alarm for a locked-phone calendar alert.");
+    showToast(pushSubId ? "Reminder saved & scheduled for background push!" : "Reminder saved! Tap .ics Alarm for a locked-phone calendar alert.");
   }
 
   saveMeetings();
+  syncReminderToServer(data, false);
   closeForm();
   renderMeetings();
 });
@@ -637,6 +822,7 @@ modalSnoozeBtn?.addEventListener("click", () => {
     if (target) {
       target.snoozeUntil = Date.now() + 5 * 60 * 1000;
       saveMeetings();
+      syncReminderToServer(target, false);
       showToast(`Snoozed "${target.name}" for 5 minutes.`);
     }
   } else {
@@ -768,10 +954,12 @@ listEl?.addEventListener("click", (e) => {
       m.status = "completed";
     }
     saveMeetings();
+    syncReminderToServer(m, m.status === "completed");
     renderMeetings();
   } else if (action === "delete") {
     meetings = meetings.filter((x) => x.id !== id);
     saveMeetings();
+    syncReminderToServer(m, true);
     showToast("Meeting deleted.");
     renderMeetings();
   }

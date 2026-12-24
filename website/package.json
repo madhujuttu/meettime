@@ -1,0 +1,13 @@
+{
+  "name": "meettime-web-push",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MeetTime Mobile PWA with Web Push background notifications for Vercel",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@upstash/redis": "^1.34.3",
+    "web-push": "^3.6.7"
+  }
+}
