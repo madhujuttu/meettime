@@ -1,0 +1,9 @@
+# MeetTime – Smart Google Meet Scheduler
+# Core Dependencies
+
+customtkinter>=5.2.0
+apscheduler>=3.10.0
+pystray>=0.19.4
+winotify>=1.1.0
+pillow>=10.0.0
+pyinstaller>=6.0.0
