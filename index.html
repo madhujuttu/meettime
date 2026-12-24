@@ -210,9 +210,6 @@
             <button type="button" class="btn btn-sm btn-ghost" id="btn-test-alert">
               Test Popup
             </button>
-            <button type="button" class="btn btn-sm btn-ghost" id="btn-open-scanner">
-              &#128247; Scan Notes
-            </button>
             <button type="button" class="btn btn-sm btn-ghost hidden" id="btn-test-push">
               Test Push
             </button>
@@ -257,33 +254,6 @@
             <a href="#" id="next-meeting-join" class="btn btn-sm btn-primary hidden" target="_blank" rel="noopener noreferrer">
               Join Now
             </a>
-          </div>
-        </div>
-
-        <!-- Handwritten Notes / Image Scanner (Gemini Flash) -->
-        <div id="notes-scanner" class="scheduler-form hidden">
-          <div class="form-header">
-            <h3>&#128247; Scan Handwritten Notes (Gemini AI)</h3>
-            <button type="button" class="icon-close" id="btn-close-scanner" aria-label="Close scanner">&times;</button>
-          </div>
-
-          <div class="scanner-controls">
-            <label class="btn btn-sm btn-primary scanner-upload-btn">
-              Choose / Take Photo
-              <input type="file" id="scanner-file-input" accept="image/*" capture="environment" hidden />
-            </label>
-            <select id="scanner-mode" class="tone-select" aria-label="Extraction mode">
-              <option value="exact">Exact text &amp; code</option>
-              <option value="summary">Meeting bullet summary</option>
-            </select>
-            <span id="scanner-status" class="scanner-status">Supports handwriting, rotated pages &amp; code</span>
-          </div>
-
-          <textarea id="scanner-output" class="scanner-output" rows="6" placeholder="Extracted text will appear here..."></textarea>
-
-          <div class="form-actions">
-            <button type="button" class="btn btn-sm btn-ghost" id="btn-copy-scan">Copy Text</button>
-            <button type="button" class="btn btn-sm btn-primary" id="btn-use-scan-notes">+ Use as Meeting Notes</button>
           </div>
         </div>
 
@@ -359,16 +329,10 @@
             </label>
           </div>
 
-          <div class="field field-full">
-            <div class="field-label-row">
-              <label for="meeting-notes"><span>Prep Notes / Agenda (Optional)</span></label>
-              <label class="btn btn-xs btn-ghost scanner-upload-btn">
-                &#128247; Scan Image
-                <input type="file" id="form-scan-input" accept="image/*" hidden />
-              </label>
-            </div>
-            <textarea id="meeting-notes" rows="3" placeholder="Talking points, checklist items, or scan handwritten notes..."></textarea>
-          </div>
+          <label class="field field-full">
+            <span>Prep Notes / Agenda (Optional)</span>
+            <textarea id="meeting-notes" rows="2" placeholder="Talking points, checklist items, or links to review before joining..."></textarea>
+          </label>
 
           <div class="form-actions">
             <button type="submit" class="btn btn-sm btn-primary" id="btn-save-meeting">Save Reminder</button>
