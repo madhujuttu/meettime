@@ -1196,3 +1196,136 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) updateLiveCountdowns();
 });
 window.addEventListener("focus", updateLiveCountdowns);
+
+// --- Handwritten Notes & Image Scanner (Gemini Flash API) ---
+const scannerCardEl = document.getElementById("notes-scanner");
+const openScannerBtn = document.getElementById("btn-open-scanner");
+const closeScannerBtn = document.getElementById("btn-close-scanner");
+const scannerFileInput = document.getElementById("scanner-file-input");
+const scannerModeEl = document.getElementById("scanner-mode");
+const scannerStatusEl = document.getElementById("scanner-status");
+const scannerOutputEl = document.getElementById("scanner-output");
+const copyScanBtn = document.getElementById("btn-copy-scan");
+const useScanNotesBtn = document.getElementById("btn-use-scan-notes");
+const formScanInput = document.getElementById("form-scan-input");
+
+function compressImageToBase64(file, maxSide = 1600, quality = 0.85) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read image file."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Unsupported image format."));
+      img.onload = () => {
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        resolve({
+          mimeType: "image/jpeg",
+          imageBase64: dataUrl.split(",")[1] || ""
+        });
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function scanImageFile(file, mode = "exact") {
+  const { mimeType, imageBase64 } = await compressImageToBase64(file);
+  const resp = await fetch("./api/extract-text", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mimeType, imageBase64, mode })
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(data.error || "Could not extract text from image.");
+  }
+  return data.text || "";
+}
+
+openScannerBtn?.addEventListener("click", () => {
+  if (!scannerCardEl) return;
+  const hidden = scannerCardEl.classList.toggle("hidden");
+  if (!hidden) scannerCardEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+});
+
+closeScannerBtn?.addEventListener("click", () => {
+  scannerCardEl?.classList.add("hidden");
+});
+
+scannerFileInput?.addEventListener("change", async () => {
+  const file = scannerFileInput.files && scannerFileInput.files[0];
+  scannerFileInput.value = "";
+  if (!file) return;
+
+  if (scannerStatusEl) scannerStatusEl.textContent = "Scanning with Gemini AI…";
+  try {
+    const text = await scanImageFile(file, scannerModeEl?.value || "exact");
+    if (scannerOutputEl) scannerOutputEl.value = text;
+    if (scannerStatusEl) {
+      scannerStatusEl.textContent = text ? "Done! Review or copy extracted text." : "No readable text found.";
+    }
+    showToast(text ? "Handwriting extracted!" : "No readable text found in image.");
+  } catch (err) {
+    if (scannerStatusEl) scannerStatusEl.textContent = err.message;
+    showToast(err.message);
+  }
+});
+
+copyScanBtn?.addEventListener("click", async () => {
+  const text = scannerOutputEl?.value || "";
+  if (!text) {
+    showToast("Nothing to copy yet — scan an image first.");
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast("Extracted text copied!");
+  } catch {
+    scannerOutputEl?.select();
+    showToast("Select and copy the text manually.");
+  }
+});
+
+useScanNotesBtn?.addEventListener("click", () => {
+  const text = (scannerOutputEl?.value || "").trim();
+  if (!text) {
+    showToast("Scan an image first to extract notes.");
+    return;
+  }
+  scannerCardEl?.classList.add("hidden");
+  openForm(null);
+  if (notesInput) notesInput.value = text;
+  showToast("Extracted text added to Prep Notes!");
+});
+
+formScanInput?.addEventListener("change", async () => {
+  const file = formScanInput.files && formScanInput.files[0];
+  formScanInput.value = "";
+  if (!file) return;
+
+  showToast("Scanning image into Prep Notes…");
+  try {
+    const text = await scanImageFile(file, "exact");
+    if (!text) {
+      showToast("No readable text found in image.");
+      return;
+    }
+    if (notesInput) {
+      notesInput.value = notesInput.value.trim()
+        ? `${notesInput.value.trim()}\n\n${text}`
+        : text;
+    }
+    showToast("Image text added to Prep Notes!");
+  } catch (err) {
+    showToast(err.message);
+  }
+});
