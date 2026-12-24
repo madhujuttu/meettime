@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MeetTime — Smart Multi-Platform Meeting Scheduler for Windows</title>
+  <meta name="description" content="MeetTime is a smart Windows desktop scheduler for Google Meet, Zoom, and Teams with recurring schedules, conflict detection, prep workspace, animated countdown popups, and lobby auto-join." />
+  <link rel="icon" type="image/png" href="icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <div class="grid-overlay"></div>
+  </div>
+
+  <!-- Navigation -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#" class="brand">
+        <img src="icon.png" alt="MeetTime Icon" class="brand-icon" />
+        <span class="brand-name">MeetTime</span>
+        <span class="brand-badge">V3</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#features">Features</a>
+        <a href="#preview">Preview</a>
+        <a href="#shortcuts">Shortcuts</a>
+        <a href="#install">Download</a>
+      </nav>
+
+      <a href="#install" class="btn btn-sm btn-primary js-download-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+        Download .exe
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="status-pill">
+            <span class="pulse-dot"></span>
+            Windows Desktop App &bull; 100% Local &amp; Private
+          </div>
+
+          <h1>
+            Schedule, prepare, and
+            <span class="gradient-text">auto-join every meeting</span>
+            on time.
+          </h1>
+
+          <p class="hero-subtitle">
+            MeetTime is a smart Windows desktop scheduler for Google Meet, Zoom, and Teams.
+            Manage recurring schedules, conflict checks, prep notes and attachments, analytics,
+            animated video reminder popups, system tray execution, and automated browser launch
+            with lobby auto-join.
+          </p>
+
+          <div class="hero-actions">
+            <a href="#install" class="btn btn-lg btn-primary js-download-btn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Download for Windows
+            </a>
+            <a href="#features" class="btn btn-lg btn-ghost">Explore Features</a>
+          </div>
+
+          <div class="hero-meta">
+            <span>Windows 10 / 11 (64-bit)</span>
+            <span class="meta-sep">&bull;</span>
+            <span>Standalone <code>MeetTime.exe</code></span>
+            <span class="meta-sep">&bull;</span>
+            <span>No account required</span>
+          </div>
+        </div>
+
+        <!-- Interactive Dashboard + Popup Preview -->
+        <div class="hero-visual" id="preview">
+          <div class="mock-window">
+            <div class="mock-titlebar">
+              <div class="window-dots">
+                <span></span><span></span><span></span>
+              </div>
+              <span class="window-title">MeetTime V3 – Smart Meeting Scheduler</span>
+              <span class="engine-badge"><span class="pulse-dot"></span> Engine Active</span>
+            </div>
+
+            <div class="mock-body">
+              <aside class="mock-sidebar">
+                <div class="mock-nav active">Dashboard</div>
+                <div class="mock-nav">My Meetings</div>
+                <div class="mock-nav">Calendar</div>
+                <div class="mock-nav">Prep Workspace</div>
+                <div class="mock-nav">Analytics</div>
+                <div class="mock-nav">Settings</div>
+              </aside>
+
+              <div class="mock-content">
+                <div class="mock-hero-card">
+                  <div>
+                    <div class="mock-label">NEXT SCHEDULED MEETING</div>
+                    <div class="mock-meeting-name">Product Strategy Sync</div>
+                    <div class="mock-meeting-meta">Google Meet &bull; Today &bull; Prep ready (3/3 tasks)</div>
+                  </div>
+                  <div class="mock-timer-box">
+                    <span class="mock-label">STARTS IN</span>
+                    <span class="mock-timer" id="hero-countdown">00:14:28</span>
+                  </div>
+                </div>
+
+                <div class="mock-stats">
+                  <div class="stat-tile">
+                    <span class="stat-k">Upcoming</span>
+                    <span class="stat-v">4</span>
+                  </div>
+                  <div class="stat-tile">
+                    <span class="stat-k">Today</span>
+                    <span class="stat-v">2</span>
+                  </div>
+                  <div class="stat-tile">
+                    <span class="stat-k">Attendance</span>
+                    <span class="stat-v accent">96%</span>
+                  </div>
+                </div>
+
+                <!-- Floating Reminder Popup Preview -->
+                <div class="mock-popup">
+                  <div class="popup-pill">GOOGLE MEET REMINDER</div>
+                  <div class="popup-title">Client Standup</div>
+                  <div class="popup-countdown" id="popup-countdown">Opening in 14 seconds</div>
+                  <div class="popup-progress">
+                    <div class="popup-progress-bar" id="popup-progress-bar"></div>
+                  </div>
+                  <div class="popup-checks">
+                    <span>&#10003; Mic &amp; camera off attempt</span>
+                    <span>&#9889; Auto-click &ldquo;Ask to join&rdquo;</span>
+                  </div>
+                  <div class="popup-actions">
+                    <span class="p-btn p-join">Join Meeting</span>
+                    <span class="p-btn p-snooze">Snooze 5m</span>
+                    <span class="p-btn p-dismiss">Dismiss</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Supported Platforms -->
+    <section class="platforms">
+      <div class="container platforms-inner">
+        <span class="platforms-label">Automatically detects &amp; launches</span>
+        <div class="platform-badges">
+          <span class="platform-chip"><span class="dot dot-green"></span> Google Meet</span>
+          <span class="platform-chip"><span class="dot dot-blue"></span> Zoom</span>
+          <span class="platform-chip"><span class="dot dot-indigo"></span> Microsoft Teams</span>
+          <span class="platform-chip"><span class="dot dot-cyan"></span> Webex &amp; Custom HTTPS</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Grid -->
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Built for Focus &amp; Reliability</span>
+          <h2>Everything you need before and when a meeting starts</h2>
+          <p>Lightweight, offline-first, and deeply integrated with Windows so meetings run like clockwork.</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card">
+            <div class="feature-icon blue">&#9889;</div>
+            <h3>Lobby Auto-Join</h3>
+            <p>Uses Windows UI Automation to elevate your browser window and automatically click <strong>Join now</strong>, <strong>Ask to join</strong>, <strong>Switch here</strong>, or <strong>Join anyway</strong> once the lobby loads.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon indigo">&#128221;</div>
+            <h3>Preparation Workspace</h3>
+            <p>Attach local PDFs, slides, sheets, or images, maintain structured agendas, track pre-meeting checklists, and trigger automatic lead-time prep reminders.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon amber">&#9888;&#65039;</div>
+            <h3>Conflict Detection</h3>
+            <p>Automatically warns about full overlaps, partial overlaps, and prep-buffer collisions before saving, with non-destructive options to adjust or save anyway.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon cyan">&#128197;</div>
+            <h3>3-View Calendar &amp; Recurrence</h3>
+            <p>Switch seamlessly between Month, Week, and Day views. Schedule one-time, daily, weekdays, weekly, or custom-day recurring meetings that auto-advance.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon rose">&#127916;</div>
+            <h3>Animated Video Backgrounds</h3>
+            <p>Replace flat backgrounds across the dashboard and reminder popups with smooth, looping MP4 video behind translucent glassmorphism cards powered by PyAV.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon emerald">&#128274;</div>
+            <h3>Private &amp; Background-Ready</h3>
+            <p>All schedules, notes, and attachments stay local in SQLite. Runs quietly in the Windows system tray with native toast notifications and single-instance restore.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon violet">&#128200;</div>
+            <h3>Meeting Analytics</h3>
+            <p>Track attendance rates, missed vs. attended sessions, platform distribution, weekly activity trends, and total scheduled hours at a glance.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon sky">&#9200;</div>
+            <h3>Smart Countdown Popups</h3>
+            <p>Always-on-top launch reminders with customizable countdowns, instant join, snooze presets (1m / 5m / 10m), best-effort mute URL flags, and one-click link copy.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Keyboard Shortcuts -->
+    <section id="shortcuts" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Power-User Workflow</span>
+          <h2>Global Keyboard Shortcuts</h2>
+          <p>Navigate MeetTime instantly without touching your mouse.</p>
+        </div>
+
+        <div class="shortcuts-grid">
+          <div class="shortcut-item"><kbd>Ctrl + N</kbd><span>Add Meeting</span></div>
+          <div class="shortcut-item"><kbd>Ctrl + D</kbd><span>Dashboard</span></div>
+          <div class="shortcut-item"><kbd>Ctrl + M</kbd><span>My Meetings</span></div>
+          <div class="shortcut-item"><kbd>Ctrl + C</kbd><span>Calendar</span></div>
+          <div class="shortcut-item"><kbd>Ctrl + P</kbd><span>Prep Workspace</span></div>
+          <div class="shortcut-item"><kbd>Ctrl + A</kbd><span>Analytics</span></div>
+          <div class="shortcut-item"><kbd>Ctrl + S</kbd><span>Settings</span></div>
+          <div class="shortcut-item"><kbd>F5</kbd><span>Refresh View</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download & Install -->
+    <section id="install" class="section">
+      <div class="container">
+        <div class="install-card">
+          <div class="install-header">
+            <span class="eyebrow">Standalone Windows Build</span>
+            <h2>Get MeetTime for Windows</h2>
+            <p>MeetTime is a native Windows desktop application packaged with PyInstaller. Download the release archive below to run it directly on your PC.</p>
+          </div>
+
+          <div class="steps-grid">
+            <div class="step-box">
+              <span class="step-num">01</span>
+              <h3>Download Archive</h3>
+              <p>Grab <code>MeetTime-Windows.zip</code> from the latest GitHub Release.</p>
+            </div>
+            <div class="step-box">
+              <span class="step-num">02</span>
+              <h3>Extract Folder</h3>
+              <p>Right-click and extract all files to a folder of your choice (keep <code>_internal</code> beside the executable).</p>
+            </div>
+            <div class="step-box">
+              <span class="step-num">03</span>
+              <h3>Launch MeetTime</h3>
+              <p>Run <code>MeetTime.exe</code>. Schedule your meetings and close to the system tray to stay active in the background.</p>
+            </div>
+          </div>
+
+          <div class="install-cta">
+            <a href="#" id="primary-download-link" class="btn btn-lg btn-primary js-download-btn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Download MeetTime-Windows.zip
+            </a>
+            <p class="install-note" id="release-note">
+              Windows 10 / 11 (64-bit) &bull; Note: Vercel hosts this showcase page; the desktop app runs locally on Windows.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="icon.png" alt="" class="brand-icon small" />
+        <span>MeetTime &mdash; Smart Multi-Platform Meeting Scheduler</span>
+      </div>
+      <div class="tech-pills">
+        <span>Python</span>
+        <span>CustomTkinter</span>
+        <span>APScheduler</span>
+        <span>SQLite</span>
+        <span>PyAV</span>
+        <span>PyInstaller</span>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
