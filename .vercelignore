@@ -1,0 +1,24 @@
+# Exclude Python desktop app files so Vercel deploys only the static website/
+*.py
+*.spec
+*.bat
+*.db
+*.zip
+main.py
+requirements.txt
+meettime.db
+dist/
+dist_build/
+build/
+logs/
+scratch/
+database/
+scheduler/
+services/
+ui/
+tests/
+com_gen/
+assets/
+__pycache__/
+.github/
+scratch_*.png

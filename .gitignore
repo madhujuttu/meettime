@@ -1,0 +1,11 @@
+# Large release archive (upload to GitHub Releases instead of committing)
+MeetTime-Windows.zip
+*.zip
+
+# Build & runtime artifacts
+build/
+dist_build/
+logs/
+scratch/
+__pycache__/
+*.pyc
