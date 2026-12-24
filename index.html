@@ -217,10 +217,22 @@
               &#128242; Install App
             </button>
           </div>
-          <label class="sound-toggle">
-            <input type="checkbox" id="toggle-sound" checked />
-            <span>Alert chime</span>
-          </label>
+          <div class="sound-controls">
+            <label class="sound-toggle">
+              <input type="checkbox" id="toggle-sound" checked />
+              <span>Notify tone</span>
+            </label>
+            <select id="tone-select" class="tone-select" aria-label="Notification tone">
+              <option value="bell">Crystal Bell</option>
+              <option value="chime">Soft Chime</option>
+              <option value="classic">Classic Ding</option>
+              <option value="urgent">Urgent Alarm</option>
+              <option value="marimba">Bright Marimba</option>
+            </select>
+            <button type="button" class="btn btn-xs btn-ghost" id="btn-test-tone" title="Play selected notification tone">
+              &#128266; Play
+            </button>
+          </div>
         </div>
 
         <div class="mobile-honest-note" id="push-status-banner">

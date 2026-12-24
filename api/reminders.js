@@ -59,18 +59,36 @@ module.exports = async function handler(req, res) {
 
       const name = String(body.name || "").trim().slice(0, 120);
       const url = String(body.url || "").trim();
-      const triggerAtMs = Number(body.triggerAtMs);
+      const rawTriggerMs = Number(body.triggerAtMs);
       const leadMinutes = Math.max(0, Math.min(180, Number(body.leadMinutes) || 0));
+      const startAtMs = Number.isFinite(Number(body.startAtMs))
+        ? Number(body.startAtMs)
+        : rawTriggerMs + leadMinutes * 60 * 1000;
       const recurrence = ALLOWED_RECURRENCE.has(body.recurrence) ? body.recurrence : "none";
       const tzOffsetMinutes = Math.max(-840, Math.min(840, Number(body.tzOffsetMinutes) || 0));
       const platformName = String(body.platformName || "Meeting").slice(0, 40);
+      const isSnooze = body.isSnooze === true;
 
-      if (!name || !isValidUrl(url) || !Number.isFinite(triggerAtMs)) {
+      if (!name || !isValidUrl(url) || !Number.isFinite(rawTriggerMs)) {
         return sendJson(res, 400, { error: "Invalid reminder fields (name, https URL, triggerAtMs)." });
       }
 
-      // Skip reminders already far in the past (> 10 minutes ago)
-      if (triggerAtMs < Date.now() - 10 * 60 * 1000 && recurrence === "none") {
+      const nowMs = Date.now();
+      let triggerAtMs = rawTriggerMs;
+      let stage = "start";
+
+      if (isSnooze) {
+        stage = "snooze";
+      } else if (leadMinutes > 0 && rawTriggerMs > nowMs - 60 * 1000) {
+        stage = "lead";
+      } else if (leadMinutes > 0 && startAtMs >= nowMs - 10 * 60 * 1000) {
+        // Early reminder already elapsed — jump cleanly to exact start-time push
+        triggerAtMs = startAtMs;
+        stage = "start";
+      }
+
+      // Skip reminders already far in the past (> 10 minutes after start)
+      if (triggerAtMs < nowMs - 10 * 60 * 1000 && recurrence === "none") {
         await redis.zrem(DUE_ZSET_KEY, member);
         await redis.del(REM_KEY(member));
         await redis.srem(SUB_REMS_KEY(subId), member);
@@ -84,17 +102,19 @@ module.exports = async function handler(req, res) {
         url,
         platformName,
         triggerAtMs,
+        startAtMs,
+        stage,
         leadMinutes,
         recurrence,
         tzOffsetMinutes,
-        updatedAt: Date.now()
+        updatedAt: nowMs
       };
 
       await redis.set(REM_KEY(member), JSON.stringify(payload));
       await redis.zadd(DUE_ZSET_KEY, { score: triggerAtMs, member });
       await redis.sadd(SUB_REMS_KEY(subId), member);
 
-      return sendJson(res, 200, { ok: true, scheduledFor: triggerAtMs });
+      return sendJson(res, 200, { ok: true, scheduledFor: triggerAtMs, stage });
     }
 
     if (req.method === "DELETE") {
