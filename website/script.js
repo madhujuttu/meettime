@@ -3,6 +3,7 @@ const RELEASE_DOWNLOAD_URL = "https://github.com/madhujuttu/meettime/releases/ta
 
 const STORAGE_KEY = "meettime_mobile_meetings_v1";
 const SOUND_KEY = "meettime_mobile_sound_v1";
+const TONE_KEY = "meettime_mobile_tone_v1";
 const PUSH_SUB_KEY = "meettime_push_sub_id_v1";
 
 // --- Toast helper ---
@@ -206,39 +207,107 @@ function computeNextOccurrence(m) {
   return { date: toLocalDateStr(next), time: toLocalTimeStr(next) };
 }
 
-// --- Web Audio chime ---
-function playAlertChime() {
-  if (!soundEnabled) return;
+// --- Shared Web Audio Notify Tone Engine (auto-unlocked on first tap) ---
+let sharedAudioCtx = null;
+
+function getAudioContext() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!sharedAudioCtx) {
+    sharedAudioCtx = new AudioCtx();
+  }
+  if (sharedAudioCtx.state === "suspended") {
+    sharedAudioCtx.resume().catch(() => {});
+  }
+  return sharedAudioCtx;
+}
+
+function unlockAudio() {
   try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    [523.25, 659.25, 783.99].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = freq;
-      const start = ctx.currentTime + i * 0.14;
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.16, start + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.42);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + 0.45);
-    });
-    if (navigator.vibrate) navigator.vibrate([160, 80, 160]);
+    getAudioContext();
+  } catch {
+    // ignore
+  }
+}
+
+["pointerdown", "touchstart", "click", "keydown"].forEach((evt) => {
+  window.addEventListener(evt, unlockAudio, { once: true, passive: true });
+});
+
+function scheduleToneNote(ctx, freq, startOffset, duration, type = "sine", peakGain = 0.2) {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
+  gain.gain.setValueAtTime(0.0001, ctx.currentTime + startOffset);
+  gain.gain.exponentialRampToValueAtTime(peakGain, ctx.currentTime + startOffset + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + startOffset + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(ctx.currentTime + startOffset);
+  osc.stop(ctx.currentTime + startOffset + duration + 0.02);
+}
+
+function playAlertChime(force = false, toneOverride = null) {
+  if (!force && !soundEnabled) return;
+  const tone = toneOverride || selectedTone || "bell";
+  try {
+    const ctx = getAudioContext();
+    if (ctx) {
+      if (tone === "bell") {
+        // Warm harmonic crystal bell
+        scheduleToneNote(ctx, 880, 0.0, 0.7, "sine", 0.22);
+        scheduleToneNote(ctx, 1760, 0.0, 0.45, "sine", 0.08);
+        scheduleToneNote(ctx, 1174.66, 0.28, 0.75, "sine", 0.2);
+        scheduleToneNote(ctx, 2349.32, 0.28, 0.45, "sine", 0.07);
+      } else if (tone === "chime") {
+        // Soft ascending triad
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+          scheduleToneNote(ctx, freq, i * 0.13, 0.45, "sine", 0.18);
+        });
+      } else if (tone === "classic") {
+        // Crisp double ding
+        scheduleToneNote(ctx, 1046.5, 0.0, 0.28, "triangle", 0.24);
+        scheduleToneNote(ctx, 1046.5, 0.28, 0.36, "triangle", 0.22);
+      } else if (tone === "urgent") {
+        // Attention-grabbing repeating alarm beeps
+        for (let i = 0; i < 4; i++) {
+          scheduleToneNote(ctx, 980, i * 0.22, 0.14, "square", 0.14);
+          scheduleToneNote(ctx, 740, i * 0.22 + 0.1, 0.1, "square", 0.1);
+        }
+      } else if (tone === "marimba") {
+        // Bright playful marimba sequence
+        [587.33, 783.99, 659.25, 880, 1046.5].forEach((freq, i) => {
+          scheduleToneNote(ctx, freq, i * 0.11, 0.22, "triangle", 0.24);
+        });
+      }
+    }
+    if (navigator.vibrate) {
+      navigator.vibrate(tone === "urgent" ? [280, 90, 280, 90, 280] : [180, 80, 180]);
+    }
   } catch {
     // Audio blocked before user gesture; ignore gracefully
   }
+}
+
+// Listen for push notifications forwarded by Service Worker to play selected custom tone
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", (event) => {
+    if (event.data && event.data.type === "PLAY_ALERT_TONE") {
+      playAlertChime(false);
+    }
+  });
 }
 
 // --- State ---
 let meetings = loadMeetings();
 let currentFilter = "upcoming";
 let soundEnabled = localStorage.getItem(SOUND_KEY) !== "false";
+let selectedTone = localStorage.getItem(TONE_KEY) || "bell";
 let activeModalMeeting = null;
+let modalQueue = [];
 let modalCountdownTimer = null;
+let modalRepeatTimer = null;
 let modalRemaining = 15;
 let modalTotal = 15;
 
@@ -277,6 +346,8 @@ const notesInput = document.getElementById("meeting-notes");
 const detectedPlatformEl = document.getElementById("detected-platform");
 const listEl = document.getElementById("meetings-list");
 const soundToggle = document.getElementById("toggle-sound");
+const toneSelect = document.getElementById("tone-select");
+const testToneBtn = document.getElementById("btn-test-tone");
 const alertsBtn = document.getElementById("btn-enable-alerts");
 const testPushBtn = document.getElementById("btn-test-push");
 const pushStatusBanner = document.getElementById("push-status-banner");
@@ -303,7 +374,23 @@ if (soundToggle) {
   soundToggle.addEventListener("change", () => {
     soundEnabled = soundToggle.checked;
     localStorage.setItem(SOUND_KEY, String(soundEnabled));
-    if (soundEnabled) playAlertChime();
+    if (soundEnabled) playAlertChime(true);
+  });
+}
+
+if (toneSelect) {
+  toneSelect.value = selectedTone;
+  toneSelect.addEventListener("change", () => {
+    selectedTone = toneSelect.value;
+    localStorage.setItem(TONE_KEY, selectedTone);
+    playAlertChime(true, selectedTone);
+  });
+}
+
+if (testToneBtn) {
+  testToneBtn.addEventListener("click", () => {
+    playAlertChime(true, selectedTone);
+    showToast(`Playing "${toneSelect?.selectedOptions?.[0]?.text || selectedTone}" tone`);
   });
 }
 
@@ -410,11 +497,12 @@ async function subscribeToServerPush(notifyUser = true) {
   return false;
 }
 
-async function syncReminderToServer(m, remove = false) {
+async function syncReminderToServer(m, remove = false, isSnooze = false) {
   if (!pushServerConfig.configured || !pushSubId || !m || !m.id) return;
   try {
     const startMs = getMeetingStartDate(m).getTime();
-    const triggerAtMs = m.snoozeUntil && m.snoozeUntil > Date.now()
+    const snoozing = isSnooze || (m.snoozeUntil && m.snoozeUntil > Date.now());
+    const triggerAtMs = snoozing
       ? m.snoozeUntil
       : startMs - (m.leadMinutes || 0) * 60 * 1000;
 
@@ -428,6 +516,8 @@ async function syncReminderToServer(m, remove = false) {
         url: m.url,
         platformName: detectPlatform(m.url).name,
         triggerAtMs,
+        startAtMs: startMs,
+        isSnooze: Boolean(snoozing),
         leadMinutes: m.leadMinutes || 0,
         recurrence: m.recurrence || "none",
         tzOffsetMinutes: new Date().getTimezoneOffset(),
@@ -659,6 +749,7 @@ formEl?.addEventListener("submit", (e) => {
     notes: notesInput.value.trim(),
     status: "upcoming",
     alertedKey: null,
+    startAlertedKey: null,
     snoozeUntil: null
   };
 
@@ -754,12 +845,21 @@ function downloadIcsAlarm(m) {
 }
 
 // --- Reminder Popup Modal ---
-function showReminderModal(meeting, isTest = false) {
+function showReminderModal(meeting, isTest = false, subtitleOverride = null) {
+  if (activeModalMeeting && !isTest) {
+    // Queue so simultaneous meetings are never dropped
+    if (!modalQueue.some((q) => q.meeting.id === meeting.id && q.subtitle === subtitleOverride)) {
+      modalQueue.push({ meeting, subtitle: subtitleOverride });
+    }
+    return;
+  }
+
   activeModalMeeting = isTest ? { ...meeting, isTest: true } : meeting;
   const plat = detectPlatform(meeting.url);
   modalPillEl.textContent = `${plat.name.toUpperCase()} REMINDER`;
   modalNameEl.textContent = meeting.name;
-  modalTimeEl.textContent = isTest ? "Preview reminder popup • Ready to join" : formatReadableDateTime(meeting);
+  modalTimeEl.textContent = subtitleOverride
+    || (isTest ? "Preview reminder popup • Ready to join" : formatReadableDateTime(meeting));
   modalUrlEl.textContent = meeting.url;
   modalJoinBtn.setAttribute("href", meeting.url);
 
@@ -785,8 +885,20 @@ function showReminderModal(meeting, isTest = false) {
     }
   }, 1000);
 
+  // Play notify tone immediately & repeat gently up to 3 times while open
+  clearInterval(modalRepeatTimer);
+  playAlertChime(false);
+  let repeats = 0;
+  modalRepeatTimer = setInterval(() => {
+    repeats += 1;
+    if (!activeModalMeeting || repeats >= 3) {
+      clearInterval(modalRepeatTimer);
+      return;
+    }
+    playAlertChime(false);
+  }, 4000);
+
   modalEl.classList.remove("hidden");
-  playAlertChime();
 }
 
 function updateModalCountdown() {
@@ -798,8 +910,15 @@ function updateModalCountdown() {
 
 function closeReminderModal() {
   clearInterval(modalCountdownTimer);
+  clearInterval(modalRepeatTimer);
   modalEl.classList.add("hidden");
   activeModalMeeting = null;
+
+  // Show next queued meeting alert if another fired simultaneously
+  if (modalQueue.length > 0) {
+    const nextItem = modalQueue.shift();
+    setTimeout(() => showReminderModal(nextItem.meeting, false, nextItem.subtitle), 200);
+  }
 }
 
 modalDismissBtn?.addEventListener("click", () => {
@@ -822,7 +941,7 @@ modalSnoozeBtn?.addEventListener("click", () => {
     if (target) {
       target.snoozeUntil = Date.now() + 5 * 60 * 1000;
       saveMeetings();
-      syncReminderToServer(target, false);
+      syncReminderToServer(target, false, true);
       showToast(`Snoozed "${target.name}" for 5 minutes.`);
     }
   } else {
@@ -836,7 +955,9 @@ modalJoinBtn?.addEventListener("click", () => {
   if (activeModalMeeting && !activeModalMeeting.isTest) {
     const target = meetings.find((m) => m.id === activeModalMeeting.id);
     if (target) {
-      target.alertedKey = `${target.date}T${target.time}`;
+      const triggerKey = `${target.date}T${target.time}`;
+      target.alertedKey = triggerKey;
+      target.startAlertedKey = triggerKey;
       target.snoozeUntil = null;
       saveMeetings();
     }
@@ -941,12 +1062,14 @@ listEl?.addEventListener("click", (e) => {
     if (m.status === "completed") {
       m.status = "upcoming";
       m.alertedKey = null;
+      m.startAlertedKey = null;
     } else if (m.recurrence && m.recurrence !== "none") {
       const next = computeNextOccurrence(m);
       if (next) {
         m.date = next.date;
         m.time = next.time;
         m.alertedKey = null;
+        m.startAlertedKey = null;
         m.snoozeUntil = null;
         showToast(`Advanced recurring meeting to ${formatReadableDateTime(m)}.`);
       }
@@ -1016,13 +1139,13 @@ function updateLiveCountdowns() {
     const isDueSoon = now >= triggerMs && diff > -15 * 60 * 1000;
     if (cardEl) cardEl.classList.toggle("due-soon", isDueSoon);
 
-    if (activeModalMeeting) continue;
+    const triggerKey = `${m.date}T${m.time}`;
 
-    // Snooze fired
+    // 1. Snooze alert fired (never blocked by another open modal!)
     if (m.snoozeUntil && now >= m.snoozeUntil) {
       m.snoozeUntil = null;
       saveMeetings();
-      showReminderModal(m);
+      showReminderModal(m, false, "Snooze ended • Ready to join");
       sendBrowserNotification({
         title: `Reminder: ${m.name}`,
         body: `${detectPlatform(m.url).name} • Snooze ended — tap to join`,
@@ -1031,12 +1154,32 @@ function updateLiveCountdowns() {
       continue;
     }
 
-    // Scheduled alert fired (within 10-minute grace window)
-    const triggerKey = `${m.date}T${m.time}`;
-    if (!m.snoozeUntil && m.alertedKey !== triggerKey && now >= triggerMs && now <= startMs + 10 * 60 * 1000) {
+    if (m.snoozeUntil) continue;
+
+    // 2. Final alert at EXACT start time (always fires even if early lead alert already fired)
+    if (m.startAlertedKey !== triggerKey && now >= startMs && now <= startMs + 15 * 60 * 1000) {
+      m.alertedKey = triggerKey;
+      m.startAlertedKey = triggerKey;
+      saveMeetings();
+      showReminderModal(m, false, "Starting now • Tap Join Meeting");
+      sendBrowserNotification({
+        title: `Starting NOW: ${m.name}`,
+        body: `${detectPlatform(m.url).name} • Tap to join`,
+        url: m.url
+      });
+      continue;
+    }
+
+    // 3. Early lead reminder (e.g., 5 min before start)
+    if (
+      (m.leadMinutes || 0) > 0 &&
+      m.alertedKey !== triggerKey &&
+      now >= triggerMs &&
+      now < startMs
+    ) {
       m.alertedKey = triggerKey;
       saveMeetings();
-      showReminderModal(m);
+      showReminderModal(m, false, `Starts in ${m.leadMinutes} min • ${formatReadableDateTime(m)}`);
       sendBrowserNotification({
         title: `Starting soon: ${m.name}`,
         body: `${detectPlatform(m.url).name} • ${formatReadableDateTime(m)}`,
@@ -1046,6 +1189,10 @@ function updateLiveCountdowns() {
   }
 }
 
-// Init
+// Init + immediate catch-up when returning to tab or unlocking phone
 renderMeetings();
 setInterval(updateLiveCountdowns, 1000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) updateLiveCountdowns();
+});
+window.addEventListener("focus", updateLiveCountdowns);

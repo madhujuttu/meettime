@@ -1,4 +1,4 @@
-const CACHE_NAME = "meettime-pwa-v4";
+const CACHE_NAME = "meettime-pwa-v5";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
@@ -70,8 +70,10 @@ self.addEventListener("push", (event) => {
     tag: payload.tag || "meettime-push",
     renotify: true,
     requireInteraction: true,
-    vibrate: [200, 100, 200],
-    data: { url: payload.url || "" },
+    silent: false,
+    vibrate: [300, 120, 300, 120, 300],
+    timestamp: Date.now(),
+    data: { url: payload.url || "", meetingId: payload.meetingId || "" },
     actions: payload.url
       ? [
           { action: "join", title: "Join Meeting" },
@@ -80,7 +82,17 @@ self.addEventListener("push", (event) => {
       : [{ action: "open", title: "Open App" }]
   };
 
-  event.waitUntil(self.registration.showNotification(payload.title, options));
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(payload.title, options),
+      // Ask any open MeetTime window to play the user's selected notify tone
+      clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
+        for (const client of windowClients) {
+          client.postMessage({ type: "PLAY_ALERT_TONE", payload });
+        }
+      })
+    ])
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {

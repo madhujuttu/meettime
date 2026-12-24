@@ -84,15 +84,18 @@ module.exports = async function handler(req, res) {
       const isTooOld = nowMs - Number(reminder.triggerAtMs) > GRACE_WINDOW_MS;
 
       if (!isTooOld) {
-        const leadText = reminder.leadMinutes > 0
-          ? `Starts in ${reminder.leadMinutes} min`
-          : "Starting now";
+        let subtitle = "Starting now — tap to join";
+        if (reminder.stage === "lead" && reminder.leadMinutes > 0) {
+          subtitle = `Starts in ${reminder.leadMinutes} min — get ready`;
+        } else if (reminder.stage === "snooze") {
+          subtitle = "Snooze ended — tap to join";
+        }
         const pushPayload = JSON.stringify({
           title: `MeetTime: ${reminder.name}`,
-          body: `${reminder.platformName || "Meeting"} • ${leadText} — tap to join`,
+          body: `${reminder.platformName || "Meeting"} • ${subtitle}`,
           url: reminder.url,
           meetingId: reminder.meetingId,
-          tag: `meettime-${reminder.meetingId}`
+          tag: `meettime-${reminder.meetingId}-${reminder.stage || "start"}`
         });
 
         try {
@@ -123,12 +126,33 @@ module.exports = async function handler(req, res) {
       // Remove current occurrence
       await redis.zrem(DUE_ZSET_KEY, member);
 
-      // Reschedule recurring meeting for the next occurrence
-      const nextMs = computeNextTriggerMs(reminder, nowMs);
-      if (nextMs) {
-        const updated = { ...reminder, triggerAtMs: nextMs, updatedAt: nowMs };
+      // If this was the early lead alert, schedule the exact start-time alert next
+      const startAtMs = Number(reminder.startAtMs);
+      if (reminder.stage === "lead" && Number.isFinite(startAtMs) && startAtMs > nowMs - 5 * 60 * 1000) {
+        const updated = { ...reminder, triggerAtMs: startAtMs, stage: "start", updatedAt: nowMs };
         await redis.set(REM_KEY(member), JSON.stringify(updated));
-        await redis.zadd(DUE_ZSET_KEY, { score: nextMs, member });
+        await redis.zadd(DUE_ZSET_KEY, { score: startAtMs, member });
+        rescheduled += 1;
+        continue;
+      }
+
+      // Otherwise reschedule recurring meeting for the next occurrence
+      const baseForNext = Number.isFinite(startAtMs) ? startAtMs : Number(reminder.triggerAtMs);
+      const leadMs = Math.max(0, Number(reminder.leadMinutes) || 0) * 60 * 1000;
+      const nextStartMs = computeNextTriggerMs({ ...reminder, triggerAtMs: baseForNext }, nowMs);
+      if (nextStartMs) {
+        const nextLeadMs = nextStartMs - leadMs;
+        const nextStage = leadMs > 0 && nextLeadMs > nowMs ? "lead" : "start";
+        const nextTriggerMs = nextStage === "lead" ? nextLeadMs : nextStartMs;
+        const updated = {
+          ...reminder,
+          triggerAtMs: nextTriggerMs,
+          startAtMs: nextStartMs,
+          stage: nextStage,
+          updatedAt: nowMs
+        };
+        await redis.set(REM_KEY(member), JSON.stringify(updated));
+        await redis.zadd(DUE_ZSET_KEY, { score: nextTriggerMs, member });
         rescheduled += 1;
       } else {
         await redis.del(REM_KEY(member));
