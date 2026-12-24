@@ -68,19 +68,42 @@ if ("serviceWorker" in navigator) {
 let deferredInstallPrompt = null;
 const installBtn = document.getElementById("btn-install-pwa");
 
+const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+if (isStandalone && installBtn) {
+  installBtn.classList.add("hidden");
+}
+
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
-  if (installBtn) installBtn.classList.remove("hidden");
+  if (installBtn && !isStandalone) installBtn.classList.remove("hidden");
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  if (installBtn) installBtn.classList.add("hidden");
+  showToast("MeetTime installed to your home screen!");
 });
 
 if (installBtn) {
   installBtn.addEventListener("click", async () => {
-    if (!deferredInstallPrompt) return;
-    deferredInstallPrompt.prompt();
-    await deferredInstallPrompt.userChoice;
-    deferredInstallPrompt = null;
-    installBtn.classList.add("hidden");
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      if (choice && choice.outcome === "accepted") {
+        installBtn.classList.add("hidden");
+      }
+      return;
+    }
+
+    const ua = navigator.userAgent || "";
+    const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
+    if (isIOS) {
+      showToast("iPhone/iPad: Tap the Share button (↑), then tap 'Add to Home Screen' → 'Add'.");
+    } else {
+      showToast("Android/Desktop: Open browser menu (⋮) → tap 'Install app' or 'Add to Home screen'.");
+    }
   });
 }
 
