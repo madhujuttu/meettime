@@ -4,69 +4,15 @@ Allows users to prepare for meetings with agenda, personal notes,
 pre-meeting task checklist, local document attachments, and a live meeting countdown.
 """
 import os
-import threading
 import customtkinter as ctk
 from datetime import datetime
-from tkinter import filedialog, messagebox
+from tkinter import filedialog
 from typing import Optional, Callable
 
 from database.models import Meeting, MeetingNotes, MeetingTask, MeetingAttachment
 from database.database import DatabaseManager
 from services.browser_service import BrowserService
 from services.attachment_service import AttachmentService
-from services.ocr_service import extract_text_from_image
-
-
-def _run_image_ocr_to_notes(parent, db: DatabaseManager, target_textbox: ctk.CTkTextbox, btn: ctk.CTkButton):
-    """Pick an image (handwritten note or screenshot), extract text via Gemini Flash, and append to notes."""
-    api_key = (db.get_setting("gemini_api_key", "") or os.environ.get("GEMINI_API_KEY", "")).strip()
-    if not api_key:
-        dialog = ctk.CTkInputDialog(
-            text="Enter your free Google AI Studio Gemini API key\n(from https://aistudio.google.com/):",
-            title="Gemini API Key"
-        )
-        entered = dialog.get_input()
-        if not entered or not entered.strip():
-            return
-        api_key = entered.strip()
-        db.set_setting("gemini_api_key", api_key)
-
-    file_path = filedialog.askopenfilename(
-        parent=parent,
-        title="Select Handwritten Note or Image",
-        filetypes=[("Images", "*.png *.jpg *.jpeg *.webp *.heic *.bmp"), ("All Files", "*.*")]
-    )
-    if not file_path:
-        return
-
-    orig_text = btn.cget("text")
-    btn.configure(state="disabled", text="Scanning...")
-
-    def worker():
-        ok, result = extract_text_from_image(file_path, api_key=api_key, mode="exact")
-
-        def finish():
-            try:
-                btn.configure(state="normal", text=orig_text)
-            except Exception:
-                pass
-            if not ok:
-                messagebox.showerror("Scan Failed", result, parent=parent)
-                return
-            if not result:
-                messagebox.showinfo("No Text Found", "No readable text was detected in the image.", parent=parent)
-                return
-            existing = target_textbox.get("1.0", "end-1c").strip()
-            insert_text = f"\n\n{result}" if existing else result
-            target_textbox.insert("end", insert_text)
-            messagebox.showinfo("Text Extracted", "Extracted text was added to your notes. Click Save Notes to keep it.", parent=parent)
-
-        try:
-            parent.after(0, finish)
-        except Exception:
-            pass
-
-    threading.Thread(target=worker, daemon=True, name="GeminiOcrWorker").start()
 
 
 class MeetingPrepWorkspace(ctk.CTkToplevel):
@@ -282,29 +228,12 @@ class MeetingPrepWorkspace(ctk.CTkToplevel):
         right_col = ctk.CTkFrame(col_frame, fg_color="transparent")
         right_col.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
 
-        notes_header = ctk.CTkFrame(right_col, fg_color="transparent")
-        notes_header.pack(fill="x", pady=(0, 4))
-
         ctk.CTkLabel(
-            notes_header,
+            right_col,
             text="💡 Personal Notes & Discussion Points",
             font=ctk.CTkFont(size=13, weight="bold"),
             text_color=("#0F172A", "#F8FAFC")
-        ).pack(side="left")
-
-        scan_btn = ctk.CTkButton(
-            notes_header,
-            text="📷 Scan Image",
-            height=26,
-            width=102,
-            font=ctk.CTkFont(size=11, weight="bold"),
-            fg_color=("#4F46E5", "#4338CA"),
-            hover_color=("#4338CA", "#3730A3")
-        )
-        scan_btn.configure(
-            command=lambda b=scan_btn: _run_image_ocr_to_notes(self, self.db, self.txt_notes, b)
-        )
-        scan_btn.pack(side="right")
+        ).pack(anchor="w", pady=(0, 4))
 
         self.txt_notes = ctk.CTkTextbox(right_col, font=ctk.CTkFont(size=12))
         self.txt_notes.pack(fill="both", expand=True)
@@ -953,29 +882,12 @@ class PrepWorkspaceView(ctk.CTkFrame):
         right_col = ctk.CTkFrame(col_frame, fg_color="transparent")
         right_col.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
 
-        notes_header = ctk.CTkFrame(right_col, fg_color="transparent")
-        notes_header.pack(fill="x", pady=(0, 4))
-
         ctk.CTkLabel(
-            notes_header,
+            right_col,
             text="💡 Personal Notes & Discussion Points",
             font=ctk.CTkFont(size=13, weight="bold"),
             text_color=("#0F172A", "#F8FAFC")
-        ).pack(side="left")
-
-        scan_btn = ctk.CTkButton(
-            notes_header,
-            text="📷 Scan Image",
-            height=26,
-            width=102,
-            font=ctk.CTkFont(size=11, weight="bold"),
-            fg_color=("#4F46E5", "#4338CA"),
-            hover_color=("#4338CA", "#3730A3")
-        )
-        scan_btn.configure(
-            command=lambda b=scan_btn: _run_image_ocr_to_notes(self, self.db, self.txt_notes, b)
-        )
-        scan_btn.pack(side="right")
+        ).pack(anchor="w", pady=(0, 4))
 
         self.txt_notes = ctk.CTkTextbox(right_col, font=ctk.CTkFont(size=12))
         self.txt_notes.pack(fill="both", expand=True)

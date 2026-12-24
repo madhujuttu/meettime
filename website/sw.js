@@ -1,4 +1,4 @@
-const CACHE_NAME = "meettime-pwa-v6";
+const CACHE_NAME = "meettime-pwa-v7";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
