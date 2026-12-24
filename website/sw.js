@@ -1,4 +1,4 @@
-const CACHE_NAME = "meettime-pwa-v2";
+const CACHE_NAME = "meettime-pwa-v3";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
@@ -26,24 +26,22 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+// Network-first so new deployments appear immediately; fall back to cache offline
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match("./index.html"));
-    })
+    fetch(event.request)
+      .then((response) => {
+        if (response && response.status === 200) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return response;
+      })
+      .catch(() => caches.match(event.request).then((c) => c || caches.match("./index.html")))
   );
 });
 
